@@ -1,5 +1,9 @@
-{% extends 'base.html' %} {% load static %} {% block title %}PosturAI — Smart
-Posture Analysis Platform{% endblock %} {% block content %}
+﻿{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}PosturAI - Smart Posture Analysis Platform{% endblock %}
+
+{% block content %}
 <div class="landing-hero">
   <div class="hero-content">
     <div class="hero-text">
@@ -12,11 +16,7 @@ Posture Analysis Platform{% endblock %} {% block content %}
       </p>
       <div class="hero-cta">
         <div class="email-input-group">
-          <input
-            type="email"
-            placeholder="Enter your email"
-            class="hero-email-input"
-          />
+          <input type="email" placeholder="Enter your email" class="hero-email-input" />
           <a href="{% url 'register' %}" class="btn btn-cta">Get Started</a>
         </div>
       </div>
@@ -24,23 +24,23 @@ Posture Analysis Platform{% endblock %} {% block content %}
     <div class="hero-visual">
       <div class="hero-image-container">
         <div class="floating-card floating-card-1">
-          <span class="floating-icon">😊</span>
+          <span class="floating-icon">&#128522;</span>
         </div>
         <div class="floating-card floating-card-2">
-          <span class="floating-icon">👤</span>
+          <span class="floating-icon">&#128100;</span>
         </div>
         <div class="floating-card floating-card-3">
-          <span class="floating-icon">⭐</span>
+          <span class="floating-icon">&#11088;</span>
         </div>
         <div class="doctor-card">
-          <div class="doctor-avatar">👨‍⚕️</div>
+          <div class="doctor-avatar">&#128104;&#8205;&#9877;&#65039;</div>
           <div class="doctor-info">
             <span class="doctor-title">Therapist</span>
             <span class="doctor-name">Dr. Johnson</span>
           </div>
         </div>
         <div class="chat-bubble">
-          <div class="chat-avatar">👩</div>
+          <div class="chat-avatar">&#128105;</div>
           <div class="chat-content">
             <span class="chat-name">Sarah Miller</span>
             <span class="chat-message">Hello! I need your help...</span>
@@ -50,7 +50,7 @@ Posture Analysis Platform{% endblock %} {% block content %}
           <span class="queue-label">Online queue</span>
           <div class="queue-stats">
             <span class="queue-number">48</span>
-            <span class="queue-chart">📈</span>
+            <span class="queue-chart">&#128200;</span>
           </div>
         </div>
       </div>
@@ -75,57 +75,54 @@ Posture Analysis Platform{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="features-section">
+<div id="features" class="features-section">
   <div class="section-header">
-    <h2>Better health starts here</h2>
-    <p>Everything you need for your posture improvement journey</p>
+    <h2>Why PosturAI?</h2>
   </div>
 
-  <div class="features-grid-new">
-    <div class="feature-card-new">
-      <div class="feature-icon-new">
-        <span>📊</span>
+  <div class="features-carousel">
+    <div class="carousel-track">
+      <div class="feature-slide">
+        <div class="slide-image" style="background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);">
+          <svg class="slide-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+        </div>
+        <h3>AI Posture Analysis</h3>
+        <p>Get real-time feedback on your posture during exercises with our advanced AI technology.</p>
       </div>
-      <h3>AI Posture Analysis</h3>
-      <p>
-        Get real-time feedback on your posture during exercises with our
-        advanced AI technology.
-      </p>
-    </div>
-    <div class="feature-card-new">
-      <div class="feature-icon-new">
-        <span>💪</span>
+      <div class="feature-slide">
+        <div class="slide-image" style="background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);">
+          <svg class="slide-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/><path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="M4.93 19.07l2.83-2.83"/><path d="M16.24 7.76l2.83-2.83"/></svg>
+        </div>
+        <h3>Personalized Programs</h3>
+        <p>Receive exercise programs tailored to your specific needs by certified therapists.</p>
       </div>
-      <h3>Personalized Programs</h3>
-      <p>
-        Receive exercise programs tailored to your specific needs by certified
-        therapists.
-      </p>
-    </div>
-    <div class="feature-card-new">
-      <div class="feature-icon-new">
-        <span>👨‍⚕️</span>
+      <div class="feature-slide active">
+        <div class="slide-image" style="background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);">
+          <svg class="slide-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </div>
+        <h3>Expert Therapists</h3>
+        <p>Work with verified physical therapists who guide your rehabilitation journey.</p>
+        <a href="{% url 'register' %}" class="slide-btn">Learn More</a>
       </div>
-      <h3>Expert Therapists</h3>
-      <p>
-        Work with verified physical therapists who guide your rehabilitation
-        journey.
-      </p>
-    </div>
-    <div class="feature-card-new">
-      <div class="feature-icon-new">
-        <span>📈</span>
+      <div class="feature-slide">
+        <div class="slide-image" style="background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);">
+          <svg class="slide-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <h3>Track Progress</h3>
+        <p>Monitor your improvement over time with detailed session history and analytics.</p>
       </div>
-      <h3>Track Progress</h3>
-      <p>
-        Monitor your improvement over time with detailed session history and
-        analytics.
-      </p>
+      <div class="feature-slide">
+        <div class="slide-image" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);">
+          <svg class="slide-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        </div>
+        <h3>Achieve Goals</h3>
+        <p>Set targets, track milestones, and celebrate your posture improvement achievements.</p>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="how-it-works">
+<div id="how-it-works" class="how-it-works">
   <div class="section-header">
     <h2>How PosturAI Works</h2>
     <p>Simple steps to start your posture improvement journey</p>
@@ -158,20 +155,56 @@ Posture Analysis Platform{% endblock %} {% block content %}
   </div>
 </div>
 
-<div class="cta-section">
-  <div class="cta-content">
-    <h2>Ready to improve your posture?</h2>
-    <p>
-      Join thousands of users who have transformed their posture with PosturAI
-    </p>
-    <div class="cta-buttons">
-      <a href="{% url 'register' %}" class="btn btn-cta btn-lg"
-        >Get Started Free</a
-      >
-      <a href="{% url 'login' %}" class="btn btn-outline-white btn-lg"
-        >Sign In</a
-      >
+<div id="contact" class="contact-section">
+  <div class="section-header">
+    <h2>Contact Us</h2>
+    <p>Have questions? We'd love to hear from you.</p>
+  </div>
+  <div class="contact-grid">
+    <div class="contact-card">
+      <div class="contact-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="32" height="32"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+      </div>
+      <h3>Email Us</h3>
+      <p>support@posturai.com</p>
+    </div>
+    <div class="contact-card">
+      <div class="contact-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="32" height="32"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+      </div>
+      <h3>Call Us</h3>
+      <p>+44 20 1234 5678</p>
+    </div>
+    <div class="contact-card">
+      <div class="contact-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="32" height="32"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      </div>
+      <h3>Visit Us</h3>
+      <p>London Metropolitan University</p>
     </div>
   </div>
 </div>
+
+<div class="cta-section">
+  <div class="cta-content">
+    <h2>Ready to improve your posture?</h2>
+    <p>Join thousands of users who have transformed their posture with PosturAI</p>
+    <div class="cta-buttons">
+      <a href="{% url 'register' %}" class="btn btn-cta btn-lg">Get Started Free</a>
+      <a href="{% url 'login' %}" class="btn btn-outline-white btn-lg">Sign In</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Feature carousel interactivity
+  document.querySelectorAll('.feature-slide').forEach(slide => {
+    slide.addEventListener('click', function() {
+      // Remove active class from all slides
+      document.querySelectorAll('.feature-slide').forEach(s => s.classList.remove('active'));
+      // Add active class to clicked slide
+      this.classList.add('active');
+    });
+  });
+</script>
 {% endblock %}

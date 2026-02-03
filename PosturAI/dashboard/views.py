@@ -14,6 +14,16 @@ def index(request):
     return render(request, 'dashboard/index.html')
 
 
+def about(request):
+    """About page"""
+    return render(request, 'dashboard/about.html')
+
+
+def contact(request):
+    """Contact page"""
+    return render(request, 'dashboard/contact.html')
+
+
 @login_required
 def dashboard(request):
     """Main dashboard - routes to appropriate dashboard based on user type"""

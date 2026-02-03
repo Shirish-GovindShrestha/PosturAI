@@ -1,5 +1,9 @@
-{% extends 'base.html' %} {% load static %} {% block title %}My Profile —
-PosturAI{% endblock %} {% block extra_css %}
+﻿{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}My Profile - PosturAI{% endblock %}
+
+{% block extra_css %}
 <style>
   .profile-container {
     max-width: 800px;
@@ -102,9 +106,7 @@ PosturAI{% endblock %} {% block extra_css %}
     border: 1px solid var(--gray-300);
     border-radius: 8px;
     font-size: 1rem;
-    transition:
-      border-color 0.2s,
-      box-shadow 0.2s;
+    transition: border-color 0.2s, box-shadow 0.2s;
     background: white;
   }
 
@@ -201,7 +203,9 @@ PosturAI{% endblock %} {% block extra_css %}
     display: block;
   }
 </style>
-{% endblock %} {% block content %}
+{% endblock %}
+
+{% block content %}
 <div class="profile-container">
   <div class="profile-header">
     <div class="profile-avatar">{{ user.name|slice:":1"|upper }}</div>
@@ -211,20 +215,24 @@ PosturAI{% endblock %} {% block extra_css %}
 
   <div class="card">
     <div class="tabs">
-      <div class="tab active" data-tab="profile">👤 Profile</div>
-      <div class="tab" data-tab="security">🔒 Security</div>
-      <div class="tab" data-tab="account">📋 Account Info</div>
+      <div class="tab active" data-tab="profile">&#128100; Profile</div>
+      <div class="tab" data-tab="security">&#128274; Security</div>
+      <div class="tab" data-tab="account">&#128203; Account Info</div>
     </div>
 
     <!-- Profile Tab -->
     <div class="tab-content active" id="profile-tab">
       <form method="post">
-        {% csrf_token %} {% if form.errors %}
+        {% csrf_token %}
+        {% if form.errors %}
         <div class="error-list">
           <ul>
-            {% for field in form %} {% for error in field.errors %}
+            {% for field in form %}
+              {% for error in field.errors %}
             <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-            {% endfor %} {% endfor %} {% for error in form.non_field_errors %}
+              {% endfor %}
+            {% endfor %}
+            {% for error in form.non_field_errors %}
             <li>{{ error }}</li>
             {% endfor %}
           </ul>
@@ -232,7 +240,7 @@ PosturAI{% endblock %} {% block extra_css %}
         {% endif %}
 
         <div class="profile-section">
-          <h3 class="section-title">📝 Personal Information</h3>
+          <h3 class="section-title">&#128221; Personal Information</h3>
           <div class="form-grid">
             <div class="form-group">
               <label for="id_name">Full Name</label>
@@ -258,7 +266,7 @@ PosturAI{% endblock %} {% block extra_css %}
         </div>
 
         <div class="profile-section">
-          <h3 class="section-title">📊 Physical Information</h3>
+          <h3 class="section-title">&#128202; Physical Information</h3>
           <div class="form-grid">
             <div class="form-group">
               <label for="id_height">Height (cm)</label>
@@ -273,7 +281,7 @@ PosturAI{% endblock %} {% block extra_css %}
 
         <div class="form-actions">
           <button type="submit" name="update_profile" class="btn btn-primary">
-            💾 Save Changes
+            &#128190; Save Changes
           </button>
           <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
         </div>
@@ -283,13 +291,16 @@ PosturAI{% endblock %} {% block extra_css %}
     <!-- Security Tab -->
     <div class="tab-content" id="security-tab">
       <form method="post">
-        {% csrf_token %} {% if password_form.errors %}
+        {% csrf_token %}
+        {% if password_form.errors %}
         <div class="error-list">
           <ul>
-            {% for field in password_form %} {% for error in field.errors %}
+            {% for field in password_form %}
+              {% for error in field.errors %}
             <li><strong>{{ field.label }}:</strong> {{ error }}</li>
-            {% endfor %} {% endfor %} {% for error in
-            password_form.non_field_errors %}
+              {% endfor %}
+            {% endfor %}
+            {% for error in password_form.non_field_errors %}
             <li>{{ error }}</li>
             {% endfor %}
           </ul>
@@ -297,7 +308,7 @@ PosturAI{% endblock %} {% block extra_css %}
         {% endif %}
 
         <div class="profile-section">
-          <h3 class="section-title">🔐 Change Password</h3>
+          <h3 class="section-title">&#128272; Change Password</h3>
           <div class="form-grid">
             <div class="form-group full-width">
               <label for="id_current_password">Current Password</label>
@@ -316,7 +327,7 @@ PosturAI{% endblock %} {% block extra_css %}
 
         <div class="form-actions">
           <button type="submit" name="change_password" class="btn btn-primary">
-            🔒 Update Password
+            &#128274; Update Password
           </button>
         </div>
       </form>
@@ -325,7 +336,7 @@ PosturAI{% endblock %} {% block extra_css %}
     <!-- Account Info Tab -->
     <div class="tab-content" id="account-tab">
       <div class="profile-section">
-        <h3 class="section-title">ℹ️ Account Details</h3>
+        <h3 class="section-title">&#8505;&#65039; Account Details</h3>
         <div class="info-card">
           <div class="info-row">
             <span class="info-label">User ID</span>
@@ -333,9 +344,7 @@ PosturAI{% endblock %} {% block extra_css %}
           </div>
           <div class="info-row">
             <span class="info-label">Account Type</span>
-            <span class="info-value" style="text-transform: capitalize"
-              >{{ user.user_type }}</span
-            >
+            <span class="info-value" style="text-transform: capitalize">{{ user.user_type }}</span>
           </div>
           <div class="info-row">
             <span class="info-label">Member Since</span>
@@ -343,33 +352,26 @@ PosturAI{% endblock %} {% block extra_css %}
           </div>
           <div class="info-row">
             <span class="info-label">Last Updated</span>
-            <span class="info-value"
-              >{{ user.updated_at|date:"F j, Y, g:i a" }}</span
-            >
+            <span class="info-value">{{ user.updated_at|date:"F j, Y, g:i a" }}</span>
           </div>
           <div class="info-row">
             <span class="info-label">Account Status</span>
-            <span class="info-value" style="color: #16a34a">✓ Active</span>
+            <span class="info-value" style="color: #16a34a">&#10003; Active</span>
           </div>
         </div>
       </div>
     </div>
   </div>
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %}
+
+{% block extra_js %}
 <script>
   // Tab switching
   document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
-      // Remove active class from all tabs and contents
-      document
-        .querySelectorAll(".tab")
-        .forEach((t) => t.classList.remove("active"));
-      document
-        .querySelectorAll(".tab-content")
-        .forEach((c) => c.classList.remove("active"));
-
-      // Add active class to clicked tab and corresponding content
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      document.querySelectorAll(".tab-content").forEach((c) => c.classList.remove("active"));
       tab.classList.add("active");
       document.getElementById(tab.dataset.tab + "-tab").classList.add("active");
     });

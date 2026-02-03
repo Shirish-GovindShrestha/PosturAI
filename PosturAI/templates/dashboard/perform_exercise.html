@@ -1,5 +1,9 @@
-{% extends 'base.html' %} {% load static %} {% block title %}Perform {{
-exercise.name }} — PosturAI{% endblock %} {% block extra_css %}
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Perform {{ exercise.name }} - PosturAI{% endblock %}
+
+{% block extra_css %}
 <style>
   #canvasElement {
     transform: scaleX(-1);

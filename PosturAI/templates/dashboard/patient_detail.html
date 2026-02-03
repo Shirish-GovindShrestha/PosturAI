@@ -1,143 +1,169 @@
-{% extends 'base.html' %}
-{% load static %}
-
-{% block title %}{{ patient.patient_id.name }} — PosturAI{% endblock %}
-
-{% block content %}
+{% extends 'base.html' %} {% load static %} {% block title %}{{
+patient.patient_id.name }} — PosturAI{% endblock %} {% block content %}
 <div class="page-header">
-    <div class="dashboard-header" style="margin-bottom: 0;">
-        <h1>{{ patient.patient_id.name }}</h1>
-        <p>Patient profile and task management</p>
-    </div>
-    <a href="{% url 'patient_list' %}" class="btn btn-outline">← Back to Patients</a>
+  <div class="dashboard-header" style="margin-bottom: 0">
+    <h1>{{ patient.patient_id.name }}</h1>
+    <p>Patient profile and task management</p>
+  </div>
+  <a href="{% url 'patient_list' %}" class="btn btn-outline"
+    >← Back to Patients</a
+  >
 </div>
 
 <!-- Patient Info -->
 <div class="card">
-    <div class="card-header">
-        <h2 class="card-title">
-            <span class="icon" style="background: var(--primary-100);">👤</span>
-            Patient Information
-        </h2>
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">👤</span>
+      Patient Information
+    </h2>
+  </div>
+  <div class="info-grid">
+    <div class="info-item">
+      <span class="label">Email</span>
+      <span class="value">{{ patient.patient_id.email }}</span>
     </div>
-    <div class="info-grid">
-        <div class="info-item">
-            <span class="label">Email</span>
-            <span class="value">{{ patient.patient_id.email }}</span>
-        </div>
-        <div class="info-item">
-            <span class="label">Age</span>
-            <span class="value">{{ patient.patient_id.age|default:"Not provided" }}</span>
-        </div>
-        <div class="info-item">
-            <span class="label">Gender</span>
-            <span class="value">{{ patient.patient_id.gender|default:"Not provided"|title }}</span>
-        </div>
-        <div class="info-item">
-            <span class="label">Total Tasks</span>
-            <span class="value">{{ tasks.count }}</span>
-        </div>
+    <div class="info-item">
+      <span class="label">Age</span>
+      <span class="value"
+        >{{ patient.patient_id.age|default:"Not provided" }}</span
+      >
     </div>
+    <div class="info-item">
+      <span class="label">Gender</span>
+      <span class="value"
+        >{{ patient.patient_id.gender|default:"Not provided"|title }}</span
+      >
+    </div>
+    <div class="info-item">
+      <span class="label">Total Tasks</span>
+      <span class="value">{{ tasks.count }}</span>
+    </div>
+  </div>
 </div>
 
 <!-- Assign Task Form -->
 <div class="card">
-    <div class="card-header">
-        <h2 class="card-title">
-            <span class="icon" style="background: var(--success-light);">➕</span>
-            Assign New Task
-        </h2>
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--success-light)">➕</span>
+      Assign New Task
+    </h2>
+  </div>
+
+  <form
+    method="post"
+    action="{% url 'assign_task' patient.patient_id.user_id %}"
+  >
+    {% csrf_token %}
+
+    <p style="color: var(--gray-600); margin-bottom: 1.5rem">
+      Select one or more exercises to assign to this patient:
+    </p>
+
+    {% if exercises %}
+    <div class="exercise-grid">
+      {% for exercise in exercises %}
+      <label class="exercise-card">
+        <input
+          type="checkbox"
+          name="exercises"
+          value="{{ exercise.exercise_id }}"
+        />
+        <div class="exercise-content">
+          <div class="exercise-icon">
+            {% if exercise.name == "Squat" %}🏋️ {% elif exercise.name ==
+            "Jumping Jack" %}🤸 {% elif exercise.name == "Push Up" %}💪 {% else
+            %}🏃{% endif %}
+          </div>
+          <h3>{{ exercise.name }}</h3>
+          <span class="badge badge-{{ exercise.difficulty_level }}"
+            >{{ exercise.difficulty_level|title }}</span
+          >
+          <p class="exercise-desc">
+            {{ exercise.description|default:"No description"|truncatewords:12 }}
+          </p>
+        </div>
+      </label>
+      {% endfor %}
     </div>
-    
-    <form method="post" action="{% url 'assign_task' patient.patient_id.user_id %}">
-        {% csrf_token %}
-        
-        <p style="color: var(--gray-600); margin-bottom: 1.5rem;">Select one or more exercises to assign to this patient:</p>
-        
-        {% if exercises %}
-        <div class="exercise-grid">
-            {% for exercise in exercises %}
-            <label class="exercise-card">
-                <input type="checkbox" name="exercises" value="{{ exercise.exercise_id }}">
-                <div class="exercise-content">
-                    <div class="exercise-icon">
-                        {% if exercise.name == "Squat" %}🏋️
-                        {% elif exercise.name == "Jumping Jack" %}🤸
-                        {% elif exercise.name == "Push Up" %}💪
-                        {% else %}🏃{% endif %}
-                    </div>
-                    <h3>{{ exercise.name }}</h3>
-                    <span class="badge badge-{{ exercise.difficulty_level }}">{{ exercise.difficulty_level|title }}</span>
-                    <p class="exercise-desc">{{ exercise.description|default:"No description"|truncatewords:12 }}</p>
-                </div>
-            </label>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-state" style="padding: 2rem;">
-            <p>No exercises available. Please add exercises first.</p>
-        </div>
-        {% endif %}
-        
-        <div class="form-group" style="margin-top: 2rem;">
-            <label for="notes">Notes for Patient <span style="color: var(--gray-400); font-weight: normal;">(optional)</span></label>
-            <textarea name="notes" id="notes" rows="3" placeholder="Add any special instructions or notes for the patient..."></textarea>
-        </div>
-        
-        <div style="display: flex; gap: 1rem; margin-top: 1.5rem;">
-            <button type="submit" class="btn btn-primary">
-                ✓ Assign Selected Exercises
-            </button>
-        </div>
-    </form>
+    {% else %}
+    <div class="empty-state" style="padding: 2rem">
+      <p>No exercises available. Please add exercises first.</p>
+    </div>
+    {% endif %}
+
+    <div class="form-group" style="margin-top: 2rem">
+      <label for="notes"
+        >Notes for Patient
+        <span style="color: var(--gray-400); font-weight: normal"
+          >(optional)</span
+        ></label
+      >
+      <textarea
+        name="notes"
+        id="notes"
+        rows="3"
+        placeholder="Add any special instructions or notes for the patient..."
+      ></textarea>
+    </div>
+
+    <div style="display: flex; gap: 1rem; margin-top: 1.5rem">
+      <button type="submit" class="btn btn-primary">
+        ✓ Assign Selected Exercises
+      </button>
+    </div>
+  </form>
 </div>
 
 <!-- Task History -->
 <div class="card">
-    <div class="card-header">
-        <h2 class="card-title">
-            <span class="icon" style="background: var(--warning-light);">📋</span>
-            Task History
-        </h2>
-    </div>
-    
-    {% if tasks %}
-    <div class="table-container">
-        <table class="table">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Exercises</th>
-                    <th>Status</th>
-                    <th>Notes</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for task in tasks %}
-                <tr>
-                    <td>{{ task.assigned_date|date:"M d, Y • H:i" }}</td>
-                    <td>
-                        {% for te in task.task_exercises.all %}
-                            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
-                        {% empty %}
-                            —
-                        {% endfor %}
-                    </td>
-                    <td>
-                        <span class="badge badge-{{ task.status }}">{{ task.status|title }}</span>
-                    </td>
-                    <td style="max-width: 250px; color: var(--gray-500);">{{ task.notes|default:"—"|truncatewords:10 }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    {% else %}
-    <div class="empty-state">
-        <div class="empty-state-icon">📋</div>
-        <h3>No tasks assigned yet</h3>
-        <p>Use the form above to assign exercises to this patient.</p>
-    </div>
-    {% endif %}
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--warning-light)">📋</span>
+      Task History
+    </h2>
+  </div>
+
+  {% if tasks %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Exercises</th>
+          <th>Status</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr>
+          <td>{{ task.assigned_date|date:"M d, Y • H:i" }}</td>
+          <td>
+            {% for te in task.task_exercises.all %}
+            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
+            {% empty %} — {% endfor %}
+          </td>
+          <td>
+            <span class="badge badge-{{ task.status }}"
+              >{{ task.status|title }}</span
+            >
+          </td>
+          <td style="max-width: 250px; color: var(--gray-500)">
+            {{ task.notes|default:"—"|truncatewords:10 }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon">📋</div>
+    <h3>No tasks assigned yet</h3>
+    <p>Use the form above to assign exercises to this patient.</p>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

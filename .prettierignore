@@ -1,0 +1,4 @@
+# Ignore Django templates - Prettier breaks Django template tags
+PosturAI/templates/**/*.html
+templates/**/*.html
+*.html

@@ -51,9 +51,9 @@
       </div>
       <ul class="nav-links">
         <li><a href="{% url 'index' %}" class="nav-link active">Home</a></li>
-        <li><a href="#features" class="nav-link">Features</a></li>
-        <li><a href="#how-it-works" class="nav-link">About</a></li>
-        <li><a href="#contact" class="nav-link">Contact us</a></li>
+        <li><a href="{% url 'index' %}#features" class="nav-link">Features</a></li>
+        <li><a href="{% url 'about' %}" class="nav-link">About</a></li>
+        <li><a href="{% url 'contact' %}" class="nav-link">Contact us</a></li>
       </ul>
       <div class="nav-auth">
         <a href="{% url 'login' %}" class="btn btn-link">Login</a>
