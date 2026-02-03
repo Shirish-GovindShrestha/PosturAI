@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard — PosturAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Welcome back, {{ user.name }}! 👋</h1>
+    <p>Here's an overview of your practice</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card stat-primary">
+        <div class="stat-icon">👥</div>
+        <div class="stat-value">{{ patient_count }}</div>
+        <div class="stat-label">Total Patients</div>
+    </div>
+    <div class="stat-card stat-success">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ recent_tasks|length }}</div>
+        <div class="stat-label">Active Tasks</div>
+    </div>
+    <div class="stat-card stat-warning">
+        <div class="stat-icon">
+            {% if therapist.verification_status == 'verified' %}🏅{% else %}⏳{% endif %}
+        </div>
+        <div class="stat-value" style="font-size: 1.25rem;">{{ therapist.verification_status|title }}</div>
+        <div class="stat-label">Account Status</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="icon icon-primary" style="background: var(--primary-100);">👥</span>
+            Your Patients
+        </h2>
+        <a href="{% url 'patient_list' %}" class="btn btn-primary btn-sm">View All</a>
+    </div>
+    
+    {% if patients %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Patient</th>
+                    <th>Email</th>
+                    <th>Age</th>
+                    <th>Tasks</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for patient in patients|slice:":5" %}
+                <tr>
+                    <td style="font-weight: 600;">{{ patient.patient_id.name }}</td>
+                    <td>{{ patient.patient_id.email }}</td>
+                    <td>{{ patient.patient_id.age|default:"—" }}</td>
+                    <td>{{ patient.assigned_tasks.count }} tasks</td>
+                    <td>
+                        <a href="{% url 'patient_detail' patient.patient_id.user_id %}" class="btn btn-outline btn-sm">View</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state-icon">👥</div>
+        <h3>No patients yet</h3>
+        <p>Go to the patients page to add patients to your practice.</p>
+        <a href="{% url 'patient_list' %}" class="btn btn-primary mt-2">Find Patients</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="icon" style="background: var(--success-light);">📋</span>
+            Recent Tasks
+        </h2>
+    </div>
+    
+    {% if recent_tasks %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Patient</th>
+                    <th>Assigned</th>
+                    <th>Exercises</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in recent_tasks %}
+                <tr>
+                    <td style="font-weight: 600;">{{ task.patient_id.patient_id.name }}</td>
+                    <td>{{ task.assigned_date|date:"M d, Y" }}</td>
+                    <td>
+                        {% for te in task.task_exercises.all %}
+                            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
+                        {% empty %}
+                            —
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ task.status }}">{{ task.status|title }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state-icon">📋</div>
+        <h3>No tasks assigned yet</h3>
+        <p>Assign exercises to your patients to see them here.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

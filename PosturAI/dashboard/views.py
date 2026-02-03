@@ -1,0 +1,212 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth import get_user_model
+from django.contrib import messages
+from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise
+
+User = get_user_model()
+
+
+def index(request):
+    """Landing page - redirects logged in users to dashboard"""
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+    return render(request, 'dashboard/index.html')
+
+
+@login_required
+def dashboard(request):
+    """Main dashboard - routes to appropriate dashboard based on user type"""
+    user = request.user
+    
+    if user.user_type == 'therapist':
+        return therapist_dashboard(request)
+    else:
+        return patient_dashboard(request)
+
+
+@login_required
+def therapist_dashboard(request):
+    """Dashboard for therapists"""
+    user = request.user
+    
+    try:
+        therapist = Therapist.objects.get(therapist_id=user)
+        patients = Patient.objects.filter(therapist_id=therapist)
+        patient_count = patients.count()
+        
+        # Get recent tasks assigned by this therapist's patients
+        recent_tasks = AssignedTask.objects.filter(
+            patient_id__in=patients
+        ).order_by('-assigned_date')[:5]
+        
+    except Therapist.DoesNotExist:
+        # Create therapist profile if it doesn't exist
+        therapist = Therapist.objects.create(therapist_id=user)
+        patients = []
+        patient_count = 0
+        recent_tasks = []
+    
+    context = {
+        'user': user,
+        'therapist': therapist,
+        'patients': patients,
+        'patient_count': patient_count,
+        'recent_tasks': recent_tasks,
+    }
+    return render(request, 'dashboard/therapist_dashboard.html', context)
+
+
+@login_required
+def patient_dashboard(request):
+    """Dashboard for patients"""
+    user = request.user
+    
+    try:
+        patient = Patient.objects.get(patient_id=user)
+        therapist = patient.therapist_id
+        
+        # Get patient's tasks
+        tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
+        pending_tasks = tasks.filter(status='pending').count()
+        completed_tasks = tasks.filter(status='completed').count()
+        
+    except Patient.DoesNotExist:
+        # Create patient profile if it doesn't exist
+        patient = Patient.objects.create(patient_id=user)
+        therapist = None
+        tasks = []
+        pending_tasks = 0
+        completed_tasks = 0
+    
+    context = {
+        'user': user,
+        'patient': patient,
+        'therapist': therapist,
+        'tasks': tasks,
+        'pending_tasks': pending_tasks,
+        'completed_tasks': completed_tasks,
+    }
+    return render(request, 'dashboard/patient_dashboard.html', context)
+
+
+@login_required
+def patient_list(request):
+    """List all patients for a therapist"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+    
+    try:
+        therapist = Therapist.objects.get(therapist_id=request.user)
+    except Therapist.DoesNotExist:
+        # Create therapist profile if it doesn't exist
+        therapist = Therapist.objects.create(therapist_id=request.user)
+    
+    # Get patients assigned to this therapist
+    my_patients = Patient.objects.filter(therapist_id=therapist)
+    
+    # Get unassigned patients for therapist to claim
+    unassigned_patients = Patient.objects.filter(therapist_id__isnull=True)
+    
+    # Get all other patients (assigned to other therapists) for visibility
+    other_patients = Patient.objects.exclude(therapist_id=therapist).exclude(therapist_id__isnull=True)
+    
+    context = {
+        'patients': my_patients,
+        'unassigned_patients': unassigned_patients,
+        'other_patients': other_patients,
+        'therapist': therapist,
+    }
+    return render(request, 'dashboard/patient_list.html', context)
+
+
+@login_required
+def patient_detail(request, patient_id):
+    """View patient details and assign tasks"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+    
+    patient = get_object_or_404(Patient, patient_id=patient_id)
+    therapist = get_object_or_404(Therapist, therapist_id=request.user)
+    
+    # Get patient's tasks
+    tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
+    exercises = Exercise.objects.all()
+    
+    context = {
+        'patient': patient,
+        'tasks': tasks,
+        'exercises': exercises,
+    }
+    return render(request, 'dashboard/patient_detail.html', context)
+
+
+@login_required
+def assign_task(request, patient_id):
+    """Assign exercises to a patient"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+    
+    if request.method != 'POST':
+        return redirect('patient_detail', patient_id=patient_id)
+    
+    patient = get_object_or_404(Patient, patient_id=patient_id)
+    
+    # Get selected exercises
+    selected_exercises = request.POST.getlist('exercises')
+    notes = request.POST.get('notes', '')
+    
+    if not selected_exercises:
+        messages.error(request, 'Please select at least one exercise.')
+        return redirect('patient_detail', patient_id=patient_id)
+    
+    # Create the task
+    task = AssignedTask.objects.create(
+        patient_id=patient,
+        notes=notes,
+        status='pending'
+    )
+    
+    # Add exercises to the task
+    for exercise_id in selected_exercises:
+        exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
+        TaskExercise.objects.create(task_id=task, exercise_id=exercise)
+    
+    messages.success(request, f'Task assigned successfully with {len(selected_exercises)} exercise(s).')
+    return redirect('patient_detail', patient_id=patient_id)
+
+
+@login_required
+def add_patient(request, patient_id):
+    """Add a patient to therapist's list"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+    
+    patient = get_object_or_404(Patient, patient_id=patient_id)
+    therapist = get_object_or_404(Therapist, therapist_id=request.user)
+    
+    patient.therapist_id = therapist
+    patient.save()
+    
+    messages.success(request, f'{patient.patient_id.name} has been added to your patients.')
+    return redirect('patient_list')
+
+
+@login_required
+def exercises(request):
+    """View all exercises"""
+    exercises = Exercise.objects.all()
+    context = {
+        'exercises': exercises,
+    }
+    return render(request, 'dashboard/exercises.html', context)
+
+
+@login_required
+def perform_exercise(request, exercise_id):
+    """Perform an exercise with AI pose detection"""
+    exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
+    context = {
+        'exercise': exercise,
+    }
+    return render(request, 'dashboard/perform_exercise.html', context)

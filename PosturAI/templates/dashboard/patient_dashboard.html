@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard — PosturAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+    <h1>Welcome back, {{ user.name }}! 👋</h1>
+    <p>Keep up the great work on your posture journey</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card stat-warning">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value">{{ pending_tasks }}</div>
+        <div class="stat-label">Pending Tasks</div>
+    </div>
+    <div class="stat-card stat-success">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ completed_tasks }}</div>
+        <div class="stat-label">Completed Tasks</div>
+    </div>
+    <div class="stat-card stat-secondary">
+        <div class="stat-icon">👨‍⚕️</div>
+        <div class="stat-value" style="font-size: 1rem; padding-top: 0.5rem;">
+            {% if therapist %}{{ therapist.therapist_id.name }}{% else %}Not Assigned{% endif %}
+        </div>
+        <div class="stat-label">Your Therapist</div>
+    </div>
+</div>
+
+{% if therapist %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="icon" style="background: var(--primary-100);">👨‍⚕️</span>
+            Your Therapist
+        </h2>
+    </div>
+    <div class="therapist-card">
+        <div class="therapist-avatar">{{ therapist.therapist_id.name|slice:":1"|upper }}</div>
+        <div class="therapist-info">
+            <h3>{{ therapist.therapist_id.name }}</h3>
+            <p>{{ therapist.therapist_id.email }}</p>
+            {% if therapist.specialization %}
+            <p style="margin-top: 0.25rem;">
+                <span class="badge badge-verified">{{ therapist.specialization }}</span>
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="icon" style="background: var(--warning-light);">👨‍⚕️</span>
+            Connect with a Therapist
+        </h2>
+    </div>
+    <div class="empty-state">
+        <div class="empty-state-icon">🔗</div>
+        <h3>No therapist assigned yet</h3>
+        <p>A therapist will be assigned to you soon. Check back later!</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h2 class="card-title">
+            <span class="icon" style="background: var(--success-light);">📋</span>
+            Your Tasks
+        </h2>
+        <a href="{% url 'exercises' %}" class="btn btn-outline btn-sm">View Exercises</a>
+    </div>
+    
+    {% if tasks %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Exercises</th>
+                    <th>Status</th>
+                    <th>Notes</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in tasks %}
+                <tr>
+                    <td>{{ task.assigned_date|date:"M d, Y" }}</td>
+                    <td>
+                        {% for te in task.task_exercises.all %}
+                            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
+                        {% empty %}
+                            —
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <span class="badge badge-{{ task.status }}">{{ task.status|title }}</span>
+                    </td>
+                    <td style="max-width: 200px;">{{ task.notes|default:"—"|truncatewords:8 }}</td>
+                    <td>
+                        {% if task.status == 'pending' %}
+                            {% with first_exercise=task.task_exercises.first %}
+                                {% if first_exercise %}
+                                <a href="{% url 'perform_exercise' first_exercise.exercise_id.exercise_id %}" class="btn btn-primary btn-sm">Start</a>
+                                {% else %}
+                                <span class="btn btn-outline btn-sm" style="opacity: 0.5;">No Exercises</span>
+                                {% endif %}
+                            {% endwith %}
+                        {% else %}
+                        <a href="#" class="btn btn-outline btn-sm">View</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-state-icon">📋</div>
+        <h3>No tasks yet</h3>
+        <p>Your therapist will assign exercises for you to complete.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

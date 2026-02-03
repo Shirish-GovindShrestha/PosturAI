@@ -1,0 +1,177 @@
+{% extends 'base.html' %} {% load static %} {% block title %}PosturAI — Smart
+Posture Analysis Platform{% endblock %} {% block content %}
+<div class="landing-hero">
+  <div class="hero-content">
+    <div class="hero-text">
+      <h1>
+        Save time.<br /><span class="highlight">Posture care online</span>
+      </h1>
+      <p>
+        Now you don't need to visit clinics for every session. Get AI-powered
+        posture analysis and connect with expert therapists from home.
+      </p>
+      <div class="hero-cta">
+        <div class="email-input-group">
+          <input
+            type="email"
+            placeholder="Enter your email"
+            class="hero-email-input"
+          />
+          <a href="{% url 'register' %}" class="btn btn-cta">Get Started</a>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-image-container">
+        <div class="floating-card floating-card-1">
+          <span class="floating-icon">😊</span>
+        </div>
+        <div class="floating-card floating-card-2">
+          <span class="floating-icon">👤</span>
+        </div>
+        <div class="floating-card floating-card-3">
+          <span class="floating-icon">⭐</span>
+        </div>
+        <div class="doctor-card">
+          <div class="doctor-avatar">👨‍⚕️</div>
+          <div class="doctor-info">
+            <span class="doctor-title">Therapist</span>
+            <span class="doctor-name">Dr. Johnson</span>
+          </div>
+        </div>
+        <div class="chat-bubble">
+          <div class="chat-avatar">👩</div>
+          <div class="chat-content">
+            <span class="chat-name">Sarah Miller</span>
+            <span class="chat-message">Hello! I need your help...</span>
+          </div>
+        </div>
+        <div class="queue-card">
+          <span class="queue-label">Online queue</span>
+          <div class="queue-stats">
+            <span class="queue-number">48</span>
+            <span class="queue-chart">📈</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="stats-section">
+  <div class="stat-item">
+    <span class="stat-number">4.9<sup>*</sup></span>
+    <span class="stat-text">Average platform<br />specialists rating.</span>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <span class="stat-number stat-highlight">AI</span>
+    <span class="stat-text">Powered posture<br />analysis technology.</span>
+  </div>
+  <div class="stat-divider"></div>
+  <div class="stat-item">
+    <span class="stat-number">500+</span>
+    <span class="stat-text">Exercises completed<br />last month.</span>
+  </div>
+</div>
+
+<div class="features-section">
+  <div class="section-header">
+    <h2>Better health starts here</h2>
+    <p>Everything you need for your posture improvement journey</p>
+  </div>
+
+  <div class="features-grid-new">
+    <div class="feature-card-new">
+      <div class="feature-icon-new">
+        <span>📊</span>
+      </div>
+      <h3>AI Posture Analysis</h3>
+      <p>
+        Get real-time feedback on your posture during exercises with our
+        advanced AI technology.
+      </p>
+    </div>
+    <div class="feature-card-new">
+      <div class="feature-icon-new">
+        <span>💪</span>
+      </div>
+      <h3>Personalized Programs</h3>
+      <p>
+        Receive exercise programs tailored to your specific needs by certified
+        therapists.
+      </p>
+    </div>
+    <div class="feature-card-new">
+      <div class="feature-icon-new">
+        <span>👨‍⚕️</span>
+      </div>
+      <h3>Expert Therapists</h3>
+      <p>
+        Work with verified physical therapists who guide your rehabilitation
+        journey.
+      </p>
+    </div>
+    <div class="feature-card-new">
+      <div class="feature-icon-new">
+        <span>📈</span>
+      </div>
+      <h3>Track Progress</h3>
+      <p>
+        Monitor your improvement over time with detailed session history and
+        analytics.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="how-it-works">
+  <div class="section-header">
+    <h2>How PosturAI Works</h2>
+    <p>Simple steps to start your posture improvement journey</p>
+  </div>
+
+  <div class="steps-grid">
+    <div class="step-card">
+      <div class="step-number">1</div>
+      <h3>Create Account</h3>
+      <p>Sign up in seconds as a patient or therapist</p>
+    </div>
+    <div class="step-connector"></div>
+    <div class="step-card">
+      <div class="step-number">2</div>
+      <h3>Get Matched</h3>
+      <p>Connect with a qualified therapist</p>
+    </div>
+    <div class="step-connector"></div>
+    <div class="step-card">
+      <div class="step-number">3</div>
+      <h3>Start Exercises</h3>
+      <p>Complete assigned exercises at home</p>
+    </div>
+    <div class="step-connector"></div>
+    <div class="step-card">
+      <div class="step-number">4</div>
+      <h3>Improve Posture</h3>
+      <p>Get AI feedback and track your progress</p>
+    </div>
+  </div>
+</div>
+
+<div class="cta-section">
+  <div class="cta-content">
+    <h2>Ready to improve your posture?</h2>
+    <p>
+      Join thousands of users who have transformed their posture with PosturAI
+    </p>
+    <div class="cta-buttons">
+      <a href="{% url 'register' %}" class="btn btn-cta btn-lg"
+        >Get Started Free</a
+      >
+      <a href="{% url 'login' %}" class="btn btn-outline-white btn-lg"
+        >Sign In</a
+      >
+    </div>
+  </div>
+</div>
+{% endblock %}

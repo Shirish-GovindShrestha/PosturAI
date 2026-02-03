@@ -1,0 +1,107 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Exercises —
+PosturAI{% endblock %} {% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0">
+    <h1>Exercise Library</h1>
+    <p>Browse all available exercises for posture improvement</p>
+  </div>
+</div>
+
+{% if exercises %}
+<div class="features-grid">
+  {% for exercise in exercises %}
+  <div class="feature-card" style="text-align: left">
+    <div style="display: flex; align-items: flex-start; gap: 1rem">
+      <div
+        class="feature-icon"
+        style="flex-shrink: 0; width: 56px; height: 56px; margin: 0"
+      >
+        {% if exercise.name == "Squat" %} 🏋️ {% elif exercise.name == "Jumping
+        Jack" %} 🤸 {% elif exercise.name == "Push Up" %} 💪 {% else %} 🏃 {%
+        endif %}
+      </div>
+      <div style="flex: 1">
+        <h3 style="margin-bottom: 0.5rem">{{ exercise.name }}</h3>
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem">
+          <span class="badge badge-{{ exercise.difficulty_level }}"
+            >{{ exercise.difficulty_level|title }}</span
+          >
+          <span
+            class="badge"
+            style="background: var(--gray-100); color: var(--gray-600)"
+            >{{ exercise.priority|title }} Priority</span
+          >
+        </div>
+        <p
+          style="color: var(--gray-500); font-size: 0.875rem; line-height: 1.6"
+        >
+          {{ exercise.description|default:"No description available." }}
+        </p>
+        {% if user.user_type == 'patient' %}
+        <a
+          href="{% url 'perform_exercise' exercise.exercise_id %}"
+          class="btn btn-primary btn-sm"
+          style="margin-top: 0.75rem"
+        >
+          📹 Perform Exercise
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state-icon">💪</div>
+    <h3>No exercises available</h3>
+    <p>Exercises will be added by administrators.</p>
+  </div>
+</div>
+{% endif %} {% if user.user_type == 'patient' %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">💡</span>
+      Tips for Success
+    </h2>
+  </div>
+  <div
+    style="
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      padding: 0.5rem;
+    "
+  >
+    <div>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">
+        🎯 Consistency is Key
+      </h4>
+      <p style="color: var(--gray-500); font-size: 0.875rem">
+        Try to complete your assigned exercises at the same time each day for
+        best results.
+      </p>
+    </div>
+    <div>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">
+        📹 Proper Form
+      </h4>
+      <p style="color: var(--gray-500); font-size: 0.875rem">
+        Focus on maintaining proper form rather than speed. Quality over
+        quantity!
+      </p>
+    </div>
+    <div>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">
+        💬 Communicate
+      </h4>
+      <p style="color: var(--gray-500); font-size: 0.875rem">
+        If any exercise causes pain or discomfort, let your therapist know
+        immediately.
+      </p>
+    </div>
+  </div>
+</div>
+{% endif %} {% endblock %}

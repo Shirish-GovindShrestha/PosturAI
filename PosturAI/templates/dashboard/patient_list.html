@@ -1,0 +1,241 @@
+{% extends 'base.html' %} {% load static %} {% block title %}Patients —
+PosturAI{% endblock %} {% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0">
+    <h1>Your Patients</h1>
+    <p>Manage and assign tasks to your patients</p>
+  </div>
+</div>
+
+{% if patients %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">👥</span>
+      My Patients
+    </h2>
+    <span
+      class="badge"
+      style="background: var(--primary-100); color: var(--primary)"
+    >
+      {{ patients|length }} total
+    </span>
+  </div>
+
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Email</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Tasks</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in patients %}
+        <tr>
+          <td>
+            <div style="display: flex; align-items: center; gap: 0.75rem">
+              <div
+                class="user-avatar"
+                style="width: 36px; height: 36px; font-size: 0.875rem"
+              >
+                {{ patient.patient_id.name|slice:":1"|upper }}
+              </div>
+              <span style="font-weight: 600"
+                >{{ patient.patient_id.name }}</span
+              >
+            </div>
+          </td>
+          <td>{{ patient.patient_id.email }}</td>
+          <td>{{ patient.patient_id.age|default:"—" }}</td>
+          <td>{{ patient.patient_id.gender|default:"—"|title }}</td>
+          <td>
+            <span
+              class="badge"
+              style="background: var(--gray-100); color: var(--gray-700)"
+            >
+              {{ patient.assigned_tasks.count }} tasks
+            </span>
+          </td>
+          <td>
+            <a
+              href="{% url 'patient_detail' patient.patient_id.user_id %}"
+              class="btn btn-primary btn-sm"
+            >
+              View & Assign
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state-icon">👥</div>
+    <h3>No patients assigned to you yet</h3>
+    <p>Check below for patients looking for a therapist.</p>
+  </div>
+</div>
+{% endif %} {% if unassigned_patients %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--success-light)">➕</span>
+      Available Patients
+    </h2>
+    <span
+      class="badge"
+      style="background: var(--success-light); color: #065f46"
+    >
+      {{ unassigned_patients|length }} available
+    </span>
+  </div>
+  <p style="color: var(--gray-500); margin-bottom: 1rem">
+    These patients are looking for a therapist. Click "Add" to take them on.
+  </p>
+
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Email</th>
+          <th>Age</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in unassigned_patients %}
+        <tr>
+          <td>
+            <div style="display: flex; align-items: center; gap: 0.75rem">
+              <div
+                class="user-avatar"
+                style="
+                  width: 36px;
+                  height: 36px;
+                  font-size: 0.875rem;
+                  background: linear-gradient(135deg, var(--success), #34d399);
+                "
+              >
+                {{ patient.patient_id.name|slice:":1"|upper }}
+              </div>
+              <span style="font-weight: 600"
+                >{{ patient.patient_id.name }}</span
+              >
+            </div>
+          </td>
+          <td>{{ patient.patient_id.email }}</td>
+          <td>{{ patient.patient_id.age|default:"—" }}</td>
+          <td>
+            <a
+              href="{% url 'add_patient' patient.patient_id.user_id %}"
+              class="btn btn-outline btn-sm"
+              style="border-color: var(--success); color: var(--success)"
+            >
+              ➕ Add to My Patients
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %} {% if not patients and not unassigned_patients and not
+other_patients %}
+<div class="card">
+  <div class="empty-state">
+    <div class="empty-state-icon">🔍</div>
+    <h3>No patients available</h3>
+    <p>New patients will appear here when they register.</p>
+  </div>
+</div>
+{% endif %} {% if other_patients %}
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--gray-100)">👤</span>
+      Other Patients
+    </h2>
+    <span
+      class="badge"
+      style="background: var(--gray-100); color: var(--gray-700)"
+    >
+      {{ other_patients|length }} patients
+    </span>
+  </div>
+  <p style="color: var(--gray-500); margin-bottom: 1rem">
+    These patients are currently assigned to other therapists.
+  </p>
+
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Patient</th>
+          <th>Email</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Assigned Therapist</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for patient in other_patients %}
+        <tr>
+          <td>
+            <div style="display: flex; align-items: center; gap: 0.75rem">
+              <div
+                class="user-avatar"
+                style="
+                  width: 36px;
+                  height: 36px;
+                  font-size: 0.875rem;
+                  background: linear-gradient(
+                    135deg,
+                    var(--gray-400),
+                    var(--gray-500)
+                  );
+                "
+              >
+                {{ patient.patient_id.name|slice:":1"|upper }}
+              </div>
+              <span style="font-weight: 600"
+                >{{ patient.patient_id.name }}</span
+              >
+            </div>
+          </td>
+          <td>{{ patient.patient_id.email }}</td>
+          <td>{{ patient.patient_id.age|default:"—" }}</td>
+          <td>{{ patient.patient_id.gender|default:"—"|title }}</td>
+          <td>
+            <span
+              class="badge"
+              style="background: var(--primary-100); color: var(--primary)"
+            >
+              {{ patient.therapist_id.therapist_id.name }}
+            </span>
+          </td>
+          <td>
+            <a
+              href="{% url 'patient_detail' patient.patient_id.user_id %}"
+              class="btn btn-outline btn-sm"
+            >
+              View Details
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %} {% endblock %}

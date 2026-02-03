@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign In — PosturAI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+  </head>
+  <body class="auth-page">
+    <div class="auth-container">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-logo">PosturAI</div>
+          <h1>Welcome back</h1>
+          <p>Sign in to continue to your dashboard</p>
+        </div>
+
+        <form method="post">
+          {% csrf_token %} {% if form.non_field_errors %}
+          <div class="alert alert-error">
+            {% for error in form.non_field_errors %} {{ error }} {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="form-group">
+            <label for="id_username">Email Address</label>
+            <input
+              type="email"
+              name="username"
+              id="id_username"
+              placeholder="you@example.com"
+              required
+              autofocus
+            />
+            {% if form.username.errors %}
+            <ul class="errorlist">
+              {% for error in form.username.errors %}
+              <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+
+          <div class="form-group">
+            <label for="id_password">Password</label>
+            <input
+              type="password"
+              name="password"
+              id="id_password"
+              placeholder="Enter your password"
+              required
+            />
+            {% if form.password.errors %}
+            <ul class="errorlist">
+              {% for error in form.password.errors %}
+              <li>{{ error }}</li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="form-submit">Sign In</button>
+        </form>
+
+        <div class="auth-footer">
+          Don't have an account? <a href="{% url 'register' %}">Create one</a>
+        </div>
+
+        <div class="trial-section">
+          <div class="trial-divider">
+            <span>Or try without signing up</span>
+          </div>
+          <div class="trial-buttons">
+            <a
+              href="{% url 'trial_therapist' %}"
+              class="btn-trial btn-trial-therapist"
+            >
+              <span class="trial-icon">👨‍⚕️</span>
+              <span class="trial-text">
+                <strong>Try as Therapist</strong>
+                <small>Manage patients & exercises</small>
+              </span>
+            </a>
+            <a
+              href="{% url 'trial_patient' %}"
+              class="btn-trial btn-trial-patient"
+            >
+              <span class="trial-icon">🏃</span>
+              <span class="trial-text">
+                <strong>Try as Patient</strong>
+                <small>Perform exercises & track progress</small>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <style>
+      .trial-section {
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+      }
+
+      .trial-divider {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        margin-bottom: 1.5rem;
+      }
+
+      .trial-divider::before,
+      .trial-divider::after {
+        content: "";
+        flex: 1;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .trial-divider span {
+        padding: 0 1rem;
+        color: #6b7280;
+        font-size: 0.875rem;
+        font-weight: 500;
+      }
+
+      .trial-buttons {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .btn-trial {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border-radius: 12px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        border: 2px solid transparent;
+      }
+
+      .btn-trial-therapist {
+        background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+        border-color: #86efac;
+        color: #166534;
+      }
+
+      .btn-trial-therapist:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(34, 197, 94, 0.2);
+        border-color: #22c55e;
+      }
+
+      .btn-trial-patient {
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        border-color: #93c5fd;
+        color: #1e40af;
+      }
+
+      .btn-trial-patient:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
+        border-color: #3b82f6;
+      }
+
+      .trial-icon {
+        font-size: 1.75rem;
+        line-height: 1;
+      }
+
+      .trial-text {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .trial-text strong {
+        font-size: 0.938rem;
+        font-weight: 600;
+      }
+
+      .trial-text small {
+        font-size: 0.75rem;
+        opacity: 0.8;
+        margin-top: 0.125rem;
+      }
+    </style>
+  </body>
+</html>

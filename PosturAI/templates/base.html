@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}PosturAI{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}" />
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body>
+    {% if user.is_authenticated %}
+    <nav class="navbar">
+      <div class="nav-brand">
+        <a href="{% url 'dashboard' %}">
+          <span class="brand-icon">+</span>PosturAI
+        </a>
+      </div>
+      <ul class="nav-links">
+        <li><a href="{% url 'dashboard' %}" class="nav-link">Dashboard</a></li>
+        {% if user.user_type == 'therapist' %}
+        <li>
+          <a href="{% url 'patient_list' %}" class="nav-link">Patients</a>
+        </li>
+        {% endif %}
+        <li><a href="{% url 'exercises' %}" class="nav-link">Exercises</a></li>
+      </ul>
+      <div class="nav-user">
+        <a href="{% url 'profile' %}" class="user-profile-link">
+          <span>{{ user.name }}</span>
+          <div class="user-avatar">{{ user.name|slice:":1"|upper }}</div>
+        </a>
+        <form action="{% url 'logout' %}" method="post" style="display: inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm">Logout</button>
+        </form>
+      </div>
+    </nav>
+    {% else %}
+    <nav class="navbar navbar-landing">
+      <div class="nav-brand">
+        <a href="{% url 'index' %}">
+          <span class="brand-icon">+</span>PosturAI
+        </a>
+      </div>
+      <ul class="nav-links">
+        <li><a href="{% url 'index' %}" class="nav-link active">Home</a></li>
+        <li><a href="#features" class="nav-link">Features</a></li>
+        <li><a href="#how-it-works" class="nav-link">About</a></li>
+        <li><a href="#contact" class="nav-link">Contact us</a></li>
+      </ul>
+      <div class="nav-auth">
+        <a href="{% url 'login' %}" class="btn btn-link">Login</a>
+        <a href="{% url 'register' %}" class="btn btn-cta">Get Started</a>
+      </div>
+    </nav>
+    {% endif %}
+
+    <main
+      class="main-content {% if not user.is_authenticated %}main-landing{% endif %}"
+    >
+      {% if messages %}
+      <div class="messages">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %} {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+      <p>
+        © 2026 PosturAI — Empowering better posture, one exercise at a time.
+      </p>
+    </footer>
+
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>
