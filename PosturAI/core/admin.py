@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import (
     User, Patient, Therapist, Exercise, 
     AssignedTask, TaskExercise, TherapistFeedback, 
-    PostureRecord
+    PostureRecord, CustomRoutine
 )
 
 @admin.register(User)
@@ -56,3 +56,9 @@ class PostureRecordAdmin(admin.ModelAdmin):
     list_display = ('record_id', 'task_id', 'overall_posture_score', 'repetitions_detected', 'recorded_at')
     list_filter = ('recorded_at',)
     search_fields = ('record_id', 'task_id__task_id')
+
+@admin.register(CustomRoutine)
+class CustomRoutineAdmin(admin.ModelAdmin):
+    list_display = ('routine_id', 'name', 'patient', 'created_at')
+    search_fields = ('name', 'patient__patient_id__name')
+    filter_horizontal = ('exercises',)

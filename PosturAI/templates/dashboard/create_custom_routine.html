@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create Custom Routine — PosturAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-header">
+  <h1>Create Custom Routine</h1>
+  <p>Build your own exercise routine from the available exercises</p>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">⭐</span>
+      New Routine
+    </h2>
+  </div>
+
+  <form method="post" action="{% url 'create_custom_routine' %}">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 1.25rem;">
+      <label for="routineName" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--gray-700);">
+        Routine Name <span style="color: var(--error-500, #ef4444);">*</span>
+      </label>
+      <input
+        type="text"
+        id="routineName"
+        name="name"
+        required
+        maxlength="255"
+        placeholder="e.g. Morning Stretch, Leg Day"
+        style="width: 100%; padding: 0.625rem 0.875rem; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.95rem; transition: var(--transition);"
+      />
+    </div>
+
+    <div style="margin-bottom: 1.25rem;">
+      <label for="routineDescription" style="display: block; font-weight: 600; margin-bottom: 0.5rem; color: var(--gray-700);">
+        Description <span style="color: var(--gray-400); font-weight: 400;">(optional)</span>
+      </label>
+      <textarea
+        id="routineDescription"
+        name="description"
+        rows="3"
+        placeholder="Describe the purpose of this routine..."
+        style="width: 100%; padding: 0.625rem 0.875rem; border: 1px solid var(--gray-200); border-radius: var(--radius); font-size: 0.95rem; resize: vertical; font-family: inherit;"
+      ></textarea>
+    </div>
+
+    <div style="margin-bottom: 1.5rem;">
+      <label style="display: block; font-weight: 600; margin-bottom: 0.75rem; color: var(--gray-700);">
+        Select Exercises <span style="color: var(--error-500, #ef4444);">*</span>
+      </label>
+
+      {% if exercises %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.75rem;">
+        {% for exercise in exercises %}
+        <label
+          style="display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem 1rem; border: 2px solid var(--gray-100); border-radius: var(--radius-lg); cursor: pointer; transition: var(--transition);"
+          onmouseover="this.style.borderColor='var(--primary)'"
+          onmouseout="if(!this.querySelector('input').checked) this.style.borderColor='var(--gray-100)'"
+        >
+          <input
+            type="checkbox"
+            name="exercises"
+            value="{{ exercise.exercise_id }}"
+            style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--primary);"
+            onchange="this.closest('label').style.borderColor = this.checked ? 'var(--primary)' : 'var(--gray-100)'; this.closest('label').style.background = this.checked ? 'var(--primary-50)' : 'transparent';"
+          />
+          <div style="flex: 1;">
+            <div style="font-weight: 600; color: var(--gray-800);">
+              {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack" %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %}
+              {{ exercise.name }}
+            </div>
+            <div style="font-size: 0.8rem; color: var(--gray-500); margin-top: 0.15rem;">
+              <span class="badge badge-{{ exercise.difficulty_level }}">{{ exercise.difficulty_level|title }}</span>
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="color: var(--gray-500);">No exercises available in the library yet.</p>
+      {% endif %}
+    </div>
+
+    <div style="display: flex; gap: 0.75rem; padding-top: 0.5rem; border-top: 1px solid var(--gray-100);">
+      <button type="submit" class="btn btn-primary">Create Routine</button>
+      <a href="{% url 'routine_list' %}" class="btn btn-outline">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

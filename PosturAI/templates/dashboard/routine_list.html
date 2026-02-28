@@ -1,34 +1,57 @@
 {% extends 'base.html' %} {% load static %} {% block title %}My Routines — PosturAI{% endblock %} {% block content %}
-<div class="dashboard-header">
-  <h1>My Routines</h1>
-  <p>Track your assigned exercises and progress</p>
-</div>
-
-<div class="stats-grid">
-  <div class="stat-card stat-warning">
-    <div class="stat-icon">⏳</div>
-    <div class="stat-value">{{ pending }}</div>
-    <div class="stat-label">Pending</div>
+<div class="dash-top-bar">
+  <div class="dash-greeting">
+    <h1>My Routines</h1>
+    <p>Track your assigned exercises and progress</p>
   </div>
-  <div class="stat-card stat-primary">
-    <div class="stat-icon">🔄</div>
-    <div class="stat-value">{{ in_progress }}</div>
-    <div class="stat-label">In Progress</div>
-  </div>
-  <div class="stat-card stat-success">
-    <div class="stat-icon">✅</div>
-    <div class="stat-value">{{ completed }}</div>
-    <div class="stat-label">Completed</div>
+  <div class="dash-top-actions">
+    <a href="{% url 'create_custom_routine' %}" class="btn btn-primary">+ Create Custom Routine</a>
+    <a href="{% url 'exercises' %}" class="btn btn-outline">Browse Exercises</a>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-header">
-    <h2 class="card-title">
-      <span class="icon" style="background: var(--primary-100)">📋</span>
-      All Routines
-    </h2>
-    <a href="{% url 'exercises' %}" class="btn btn-outline btn-sm">Browse Exercises</a>
+<div class="stats-grid stats-grid-4">
+  <div class="stat-card stat-card-orange">
+    <div class="stat-card-inner">
+      <div class="stat-info">
+        <span class="stat-label">Pending</span>
+        <span class="stat-value">{{ pending }}</span>
+      </div>
+      <div class="stat-icon-circle orange"><span>&#9203;</span></div>
+    </div>
+  </div>
+  <div class="stat-card stat-card-blue">
+    <div class="stat-card-inner">
+      <div class="stat-info">
+        <span class="stat-label">In Progress</span>
+        <span class="stat-value">{{ in_progress }}</span>
+      </div>
+      <div class="stat-icon-circle blue"><span>&#128260;</span></div>
+    </div>
+  </div>
+  <div class="stat-card stat-card-green">
+    <div class="stat-card-inner">
+      <div class="stat-info">
+        <span class="stat-label">Completed</span>
+        <span class="stat-value">{{ completed }}</span>
+      </div>
+      <div class="stat-icon-circle green"><span>&#9989;</span></div>
+    </div>
+  </div>
+  <div class="stat-card stat-card-red">
+    <div class="stat-card-inner">
+      <div class="stat-info">
+        <span class="stat-label">Custom Routines</span>
+        <span class="stat-value">{{ custom_routines|length }}</span>
+      </div>
+      <div class="stat-icon-circle red"><span>&#11088;</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="dash-card">
+  <div class="dash-card-header">
+    <h2>All Routines</h2>
   </div>
 
   {% if tasks %}
@@ -86,4 +109,53 @@
   </div>
   {% endif %}
 </div>
+
+{% if custom_routines %}
+<div class="dash-card" style="margin-top: 1.5rem;">
+  <div class="dash-card-header">
+    <h2>My Custom Routines</h2>
+    <a href="{% url 'create_custom_routine' %}" class="btn btn-outline btn-sm">+ New Routine</a>
+  </div>
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Exercises</th>
+          <th>Description</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for routine in custom_routines %}
+        <tr>
+          <td style="font-weight: 600;">{{ routine.name }}</td>
+          <td>
+            {% for ex in routine.exercises.all %}
+            <span class="badge badge-exercise">{{ ex.name }}</span>
+            {% empty %} — {% endfor %}
+          </td>
+          <td style="max-width: 200px;">{{ routine.description|default:"—"|truncatewords:8 }}</td>
+          <td>{{ routine.created_at|date:"M d, Y" }}</td>
+          <td>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              {% with first_ex=routine.exercises.first %}
+                {% if first_ex %}
+                <a href="{% url 'perform_exercise' first_ex.exercise_id %}" class="btn btn-primary btn-sm">▶ Start</a>
+                {% endif %}
+              {% endwith %}
+              <form action="{% url 'delete_custom_routine' routine.routine_id %}" method="post" style="margin:0;" onsubmit="return confirm('Delete this routine?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

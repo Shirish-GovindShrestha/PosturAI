@@ -190,6 +190,32 @@ class TaskExercise(models.Model):
         return f"{self.task_id.task_id} - {self.exercise_id.name}"
 
 
+class CustomRoutine(models.Model):
+    """Custom exercise routines created by patients"""
+    routine_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name='custom_routines'
+    )
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, null=True)
+    exercises = models.ManyToManyField(
+        Exercise,
+        related_name='custom_routines',
+        blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'custom_routine'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} — {self.patient.patient_id.name}"
+
+
 class TherapistFeedback(models.Model):
     """Feedback from therapists on completed tasks"""
     feedback_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)

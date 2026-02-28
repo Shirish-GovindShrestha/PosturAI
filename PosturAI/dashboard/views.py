@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.contrib import messages
-from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise
+from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine
 
 User = get_user_model()
 
@@ -242,13 +242,72 @@ def routine_list(request):
     in_progress = tasks.filter(status='in_progress').count() if tasks else 0
     completed = tasks.filter(status='completed').count() if tasks else 0
 
+    # Custom routines
+    custom_routines = CustomRoutine.objects.filter(patient=patient)
+
     context = {
         'tasks': tasks,
         'pending': pending,
         'in_progress': in_progress,
         'completed': completed,
+        'custom_routines': custom_routines,
     }
     return render(request, 'dashboard/routine_list.html', context)
+
+
+@login_required
+def create_custom_routine(request):
+    """Create a custom exercise routine"""
+    if request.user.user_type != 'patient':
+        return redirect('dashboard')
+
+    patient = get_object_or_404(Patient, patient_id=request.user)
+    all_exercises = Exercise.objects.all()
+
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        description = request.POST.get('description', '').strip()
+        selected_exercises = request.POST.getlist('exercises')
+
+        if not name:
+            messages.error(request, 'Please enter a routine name.')
+            return render(request, 'dashboard/create_custom_routine.html', {'exercises': all_exercises})
+
+        if not selected_exercises:
+            messages.error(request, 'Please select at least one exercise.')
+            return render(request, 'dashboard/create_custom_routine.html', {'exercises': all_exercises})
+
+        routine = CustomRoutine.objects.create(
+            patient=patient,
+            name=name,
+            description=description,
+        )
+        for eid in selected_exercises:
+            try:
+                exercise = Exercise.objects.get(exercise_id=eid)
+                routine.exercises.add(exercise)
+            except Exercise.DoesNotExist:
+                pass
+
+        messages.success(request, f'Routine "{name}" created successfully!')
+        return redirect('routine_list')
+
+    return render(request, 'dashboard/create_custom_routine.html', {'exercises': all_exercises})
+
+
+@login_required
+def delete_custom_routine(request, routine_id):
+    """Delete a custom routine"""
+    if request.user.user_type != 'patient':
+        return redirect('dashboard')
+
+    routine = get_object_or_404(CustomRoutine, routine_id=routine_id, patient__patient_id=request.user)
+
+    if request.method == 'POST':
+        routine.delete()
+        messages.success(request, 'Routine deleted.')
+
+    return redirect('routine_list')
 
 
 @login_required
