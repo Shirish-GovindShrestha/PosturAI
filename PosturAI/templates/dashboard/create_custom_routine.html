@@ -59,7 +59,7 @@
         <label
           style="display: flex; align-items: center; gap: 0.75rem; padding: 0.875rem 1rem; border: 2px solid var(--gray-100); border-radius: var(--radius-lg); cursor: pointer; transition: var(--transition);"
           onmouseover="this.style.borderColor='var(--primary)'"
-          onmouseout="if(!this.querySelector('input').checked) this.style.borderColor='var(--gray-100)'"
+          onmouseout="if(!this.querySelector('input[type=checkbox]').checked) this.style.borderColor='var(--gray-100)'"
         >
           <input
             type="checkbox"
@@ -75,6 +75,14 @@
             </div>
             <div style="font-size: 0.8rem; color: var(--gray-500); margin-top: 0.15rem;">
               <span class="badge badge-{{ exercise.difficulty_level }}">{{ exercise.difficulty_level|title }}</span>
+            </div>
+            <div style="margin-top: 0.5rem;">
+              <label style="font-size: 0.8rem; color: var(--gray-500); display: block; margin-bottom: 0.25rem;">Reps</label>
+              <select name="reps_{{ exercise.exercise_id }}" class="reps-dropdown" onclick="event.stopPropagation();">
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="30">30</option>
+              </select>
             </div>
           </div>
         </label>
