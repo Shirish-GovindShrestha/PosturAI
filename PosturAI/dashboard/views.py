@@ -45,16 +45,25 @@ def therapist_dashboard(request):
         patients = Patient.objects.filter(therapist_id=therapist)
         patient_count = patients.count()
         
-        # Get recent tasks assigned by this therapist's patients
-        recent_tasks = AssignedTask.objects.filter(
-            patient_id__in=patients
-        ).order_by('-assigned_date')[:5]
+        # Get all tasks for this therapist's patients
+        all_tasks = AssignedTask.objects.filter(patient_id__in=patients)
+        total_tasks = all_tasks.count()
+        pending_tasks = all_tasks.filter(status='pending').count()
+        completed_tasks = all_tasks.filter(status='completed').count()
+        in_progress_tasks = all_tasks.filter(status='in_progress').count()
+        
+        # Get recent tasks
+        recent_tasks = all_tasks.order_by('-assigned_date')[:5]
         
     except Therapist.DoesNotExist:
         # Create therapist profile if it doesn't exist
         therapist = Therapist.objects.create(therapist_id=user)
         patients = []
         patient_count = 0
+        total_tasks = 0
+        pending_tasks = 0
+        completed_tasks = 0
+        in_progress_tasks = 0
         recent_tasks = []
     
     context = {
@@ -62,6 +71,10 @@ def therapist_dashboard(request):
         'therapist': therapist,
         'patients': patients,
         'patient_count': patient_count,
+        'total_tasks': total_tasks,
+        'pending_tasks': pending_tasks,
+        'completed_tasks': completed_tasks,
+        'in_progress_tasks': in_progress_tasks,
         'recent_tasks': recent_tasks,
     }
     return render(request, 'dashboard/therapist_dashboard.html', context)
