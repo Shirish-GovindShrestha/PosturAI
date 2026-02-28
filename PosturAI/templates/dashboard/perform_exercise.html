@@ -4,6 +4,9 @@
 {% block title %}Perform {{ exercise.name }} - PosturAI{% endblock %}
 
 {% block extra_css %}
+<link rel="preload" href="{% static 'models/exercise_classifier.onnx' %}" as="fetch" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/ort.min.js" as="script">
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" as="script">
 <style>
   #canvasElement {
     transform: scaleX(-1);
@@ -286,9 +289,7 @@
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0">
     <h1>
-      {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack"
-      %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %} {{
-      exercise.name }}
+      {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack" %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %} {{ exercise.name }}
     </h1>
     <p>Position yourself in front of the camera and start the exercise</p>
   </div>
@@ -365,7 +366,7 @@
     </div>
   </div>
 
-  <div class="sidebar">
+  <div class="exercise-sidebar">
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">⚙️ Settings</h2>
