@@ -198,8 +198,8 @@ body {
 .sidebar {
   width: 260px;
   min-width: 260px;
-  background: white;
-  border-right: 1px solid var(--gray-200);
+  background: linear-gradient(180deg, #0c2d48 0%, #0e3a5c 100%);
+  border-right: none;
   display: flex;
   flex-direction: column;
   position: fixed;
@@ -212,18 +212,22 @@ body {
 
 .sidebar-brand {
   padding: 1.5rem 1.5rem 1.25rem;
-  border-bottom: 1px solid var(--gray-100);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-brand a {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--primary);
+  color: var(--primary-light);
   text-decoration: none;
   letter-spacing: -0.5px;
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+.sidebar .brand-icon {
+  color: var(--primary-light);
 }
 
 .sidebar-links {
@@ -242,20 +246,20 @@ body {
   padding: 0.75rem 1rem;
   border-radius: var(--radius);
   text-decoration: none;
-  color: var(--gray-600);
+  color: rgba(255, 255, 255, 0.7);
   font-weight: 500;
   font-size: 0.938rem;
   transition: var(--transition);
 }
 
 .sidebar-link:hover {
-  background: var(--gray-50);
-  color: var(--gray-900);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .sidebar-link.active {
-  background: var(--primary-50);
-  color: var(--primary);
+  background: rgba(8, 145, 178, 0.3);
+  color: var(--primary-light);
   font-weight: 600;
 }
 
@@ -265,7 +269,7 @@ body {
 
 .sidebar-footer {
   padding: 1rem 0.75rem;
-  border-top: 1px solid var(--gray-100);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-user {
@@ -281,18 +285,29 @@ body {
 }
 
 .sidebar-user:hover {
-  background: var(--gray-50);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .sidebar-user span {
-  color: var(--gray-700);
+  color: rgba(255, 255, 255, 0.85);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
-.sidebar-logout {
+.sidebar-logout,
+.sidebar .btn-ghost.sidebar-logout {
   width: 100%;
   justify-content: center;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-logout:hover,
+.sidebar .btn-ghost.sidebar-logout:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
 }
 
 .app-main {
@@ -445,17 +460,19 @@ body {
 
 /* ==================== CARDS ==================== */
 .card {
-  background: white;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
-  box-shadow: var(--shadow);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 15px rgba(8, 145, 178, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   margin-bottom: 1.5rem;
   transition: var(--transition);
 }
 
 .card:hover {
-  box-shadow: var(--shadow-md);
+  box-shadow: 0 8px 25px rgba(8, 145, 178, 0.12);
 }
 
 .card-header {
@@ -861,6 +878,13 @@ body {
   color: var(--gray-500);
   font-size: 0.875rem;
   border-top: 1px solid var(--gray-100);
+}
+
+.app-main .footer {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 /* ==================== LANDING PAGE ==================== */
@@ -1814,6 +1838,13 @@ body {
   align-items: center;
   gap: 1rem;
   padding: 1.5rem;
+  background: linear-gradient(
+    135deg,
+    rgba(236, 254, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.8) 100%
+  );
+  border-radius: var(--radius);
+  border: 1px solid rgba(8, 145, 178, 0.1);
 }
 
 .therapist-avatar {
@@ -2080,7 +2111,7 @@ body {
 }
 
 .dash-greeting p {
-  color: var(--gray-500);
+  color: var(--gray-600);
   font-size: 0.938rem;
   margin-top: 0.25rem;
 }
@@ -2102,12 +2133,50 @@ body {
 .stat-card-blue,
 .stat-card-orange,
 .stat-card-red {
-  background: white;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
-  border: 1px solid var(--gray-100);
-  box-shadow: var(--shadow);
+  box-shadow: 0 4px 15px rgba(8, 145, 178, 0.08);
   transition: var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card-green {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(220, 252, 231, 0.6) 100%
+  );
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.stat-card-blue {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(219, 234, 254, 0.6) 100%
+  );
+  border: 1px solid rgba(14, 165, 233, 0.2);
+}
+
+.stat-card-orange {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(254, 243, 199, 0.6) 100%
+  );
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.stat-card-red {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(254, 226, 226, 0.6) 100%
+  );
+  border: 1px solid rgba(239, 68, 68, 0.2);
 }
 
 .stat-card-green:hover,
@@ -2116,6 +2185,32 @@ body {
 .stat-card-red:hover {
   transform: translateY(-4px);
   box-shadow: var(--shadow-lg);
+}
+
+.stat-card-green:hover {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+.stat-card-blue:hover {
+  border-color: rgba(14, 165, 233, 0.4);
+}
+.stat-card-orange:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+.stat-card-red:hover {
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.stat-card-green .stat-info .stat-value {
+  color: #065f46;
+}
+.stat-card-blue .stat-info .stat-value {
+  color: #0c4a6e;
+}
+.stat-card-orange .stat-info .stat-value {
+  color: #78350f;
+}
+.stat-card-red .stat-info .stat-value {
+  color: #7f1d1d;
 }
 
 .stat-card-inner {
@@ -2184,17 +2279,23 @@ body {
 
 /* Dashboard Cards */
 .dash-card {
-  background: white;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
-  box-shadow: var(--shadow);
-  border: 1px solid rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 15px rgba(8, 145, 178, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   animation: fadeInUp 0.4s ease-out;
 }
 
 .dash-card-accent {
-  background: linear-gradient(135deg, var(--primary-50) 0%, white 100%);
-  border: 1px solid var(--primary-100);
+  background: linear-gradient(
+    135deg,
+    rgba(236, 254, 255, 0.9) 0%,
+    rgba(255, 255, 255, 0.9) 100%
+  );
+  border: 1px solid rgba(207, 250, 254, 0.8);
 }
 
 .dash-card-header {
@@ -2273,20 +2374,27 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.875rem 0.5rem;
+  padding: 0.875rem 0.75rem;
   border-bottom: 1px solid var(--gray-100);
   text-decoration: none;
   color: inherit;
   transition: var(--transition);
   border-radius: var(--radius-sm);
+  margin-bottom: 0.25rem;
 }
 
 .patient-row:last-child {
   border-bottom: none;
+  margin-bottom: 0;
 }
 
 .patient-row:hover {
-  background: var(--gray-50);
+  background: linear-gradient(
+    135deg,
+    var(--primary-50) 0%,
+    rgba(207, 250, 254, 0.3) 100%
+  );
+  border-color: rgba(8, 145, 178, 0.1);
 }
 
 .patient-row-left {
@@ -2351,8 +2459,12 @@ body {
   align-items: center;
   gap: 0.75rem;
   padding: 1.25rem;
-  background: var(--gray-50);
-  border: 2px solid var(--gray-100);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(236, 254, 255, 0.5) 100%
+  );
+  border: 2px solid rgba(8, 145, 178, 0.1);
   border-radius: var(--radius-lg);
   text-decoration: none;
   color: var(--gray-700);
@@ -2364,8 +2476,14 @@ body {
 
 .quick-action-item:hover {
   border-color: var(--primary);
-  background: var(--primary-50);
+  background: linear-gradient(
+    135deg,
+    var(--primary-50) 0%,
+    rgba(207, 250, 254, 0.4) 100%
+  );
   color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(8, 145, 178, 0.15);
 }
 
 .quick-action-icon {
@@ -2395,8 +2513,14 @@ body {
 .activity-item {
   display: flex;
   gap: 0.75rem;
-  padding: 0.75rem 0.25rem;
+  padding: 0.75rem 0.5rem;
   border-bottom: 1px solid var(--gray-50);
+  border-radius: var(--radius-sm);
+  transition: var(--transition);
+}
+
+.activity-item:hover {
+  background: rgba(236, 254, 255, 0.5);
 }
 
 .activity-item:last-child {

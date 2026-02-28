@@ -91,24 +91,33 @@ def patient_dashboard(request):
         
         # Get patient's tasks
         tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
+        total_tasks = tasks.count()
         pending_tasks = tasks.filter(status='pending').count()
+        in_progress_tasks = tasks.filter(status='in_progress').count()
         completed_tasks = tasks.filter(status='completed').count()
+        recent_tasks = tasks[:5]
         
     except Patient.DoesNotExist:
         # Create patient profile if it doesn't exist
         patient = Patient.objects.create(patient_id=user)
         therapist = None
         tasks = []
+        total_tasks = 0
         pending_tasks = 0
+        in_progress_tasks = 0
         completed_tasks = 0
+        recent_tasks = []
     
     context = {
         'user': user,
         'patient': patient,
         'therapist': therapist,
         'tasks': tasks,
+        'total_tasks': total_tasks,
         'pending_tasks': pending_tasks,
+        'in_progress_tasks': in_progress_tasks,
         'completed_tasks': completed_tasks,
+        'recent_tasks': recent_tasks,
     }
     return render(request, 'dashboard/patient_dashboard.html', context)
 
