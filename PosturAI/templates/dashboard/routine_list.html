@@ -72,7 +72,7 @@
           <td>{{ task.assigned_date|date:"M d, Y" }}</td>
           <td>
             {% for te in task.task_exercises.all %}
-            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
+            <span class="badge badge-exercise">{{ te.exercise_id.name }} ({{ te.reps_completed }}/{{ te.assigned_reps }})</span>
             {% empty %} — {% endfor %}
           </td>
           <td>
@@ -83,15 +83,13 @@
           </td>
           <td>
             {% if task.status == 'pending' or task.status == 'in_progress' %}
-              {% with first_exercise=task.task_exercises.first %}
-                {% if first_exercise %}
-                  <a href="{% url 'perform_exercise' first_exercise.exercise_id.exercise_id %}" class="btn btn-primary btn-sm">
-                    {% if task.status == 'in_progress' %}Continue{% else %}Start{% endif %}
-                  </a>
-                {% else %}
-                  <span class="btn btn-outline btn-sm" style="opacity: 0.5">No Exercises</span>
-                {% endif %}
-              {% endwith %}
+              {% for te in task.task_exercises.all %}
+                <a href="{% url 'perform_exercise_task' te.exercise_id.exercise_id te.id %}" class="btn btn-primary btn-sm" style="margin: 2px 0; display: inline-block;">
+                  ▶ {{ te.exercise_id.name }} ({{ te.reps_completed }}/{{ te.assigned_reps }})
+                </a>
+              {% empty %}
+                <span class="btn btn-outline btn-sm" style="opacity: 0.5">No Exercises</span>
+              {% endfor %}
             {% else %}
               <span class="badge badge-completed">Done</span>
             {% endif %}

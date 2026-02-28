@@ -2,6 +2,9 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.contrib import messages
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+import json
 from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine
 
 User = get_user_model()
@@ -202,7 +205,14 @@ def assign_task(request, patient_id):
     # Add exercises to the task
     for exercise_id in selected_exercises:
         exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
-        TaskExercise.objects.create(task_id=task, exercise_id=exercise)
+        reps = request.POST.get(f'reps_{exercise_id}', 10)
+        try:
+            reps = int(reps)
+            if reps < 1:
+                reps = 10
+        except (ValueError, TypeError):
+            reps = 10
+        TaskExercise.objects.create(task_id=task, exercise_id=exercise, assigned_reps=reps)
     
     messages.success(request, f'Task assigned successfully with {len(selected_exercises)} exercise(s).')
     return redirect('patient_detail', patient_id=patient_id)
@@ -321,10 +331,59 @@ def exercises(request):
 
 
 @login_required
-def perform_exercise(request, exercise_id):
+def perform_exercise(request, exercise_id, task_exercise_id=None):
     """Perform an exercise with AI pose detection"""
     exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
+    assigned_reps = 10  # default
+    task_exercise = None
+
+    if task_exercise_id:
+        task_exercise = TaskExercise.objects.filter(id=task_exercise_id, exercise_id=exercise).first()
+        if task_exercise:
+            assigned_reps = task_exercise.assigned_reps
+
     context = {
         'exercise': exercise,
+        'assigned_reps': assigned_reps,
+        'task_exercise_id': task_exercise_id,
     }
     return render(request, 'dashboard/perform_exercise.html', context)
+
+
+@login_required
+@require_POST
+def update_task_exercise_reps(request, task_exercise_id):
+    """API endpoint to save completed reps for a task exercise"""
+    try:
+        data = json.loads(request.body)
+        reps_completed = int(data.get('reps_completed', 0))
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return JsonResponse({'error': 'Invalid data'}, status=400)
+
+    te = get_object_or_404(TaskExercise, id=task_exercise_id)
+
+    # Verify ownership
+    try:
+        patient = Patient.objects.get(patient_id=request.user)
+        if te.task_id.patient_id != patient:
+            return JsonResponse({'error': 'Forbidden'}, status=403)
+    except Patient.DoesNotExist:
+        return JsonResponse({'error': 'Forbidden'}, status=403)
+
+    te.reps_completed = min(reps_completed, te.assigned_reps)
+    te.save()
+
+    # Check if all exercises in the task are done
+    task = te.task_id
+    all_done = all(
+        t.reps_completed >= t.assigned_reps
+        for t in task.task_exercises.all()
+    )
+    if all_done:
+        task.status = 'completed'
+        task.save()
+    elif task.status == 'pending':
+        task.status = 'in_progress'
+        task.save()
+
+    return JsonResponse({'ok': True, 'reps_completed': te.reps_completed})

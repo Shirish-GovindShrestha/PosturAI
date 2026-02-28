@@ -34,12 +34,13 @@
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    min-height: 400px;
   }
 
   #videoElement {
     width: 100%;
     height: auto;
-    display: block;
+    display: none;
     transform: scaleX(-1);
   }
 
@@ -326,8 +327,8 @@
     <div class="card" style="margin-top: 1rem">
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-value" id="repCount">0</div>
-          <div class="stat-label">Reps</div>
+          <div class="stat-value" id="repCount">{{ assigned_reps }}</div>
+          <div class="stat-label">Reps Remaining</div>
         </div>
         <div class="stat-card">
           <div class="stat-value" id="formScore">--</div>
@@ -466,7 +467,7 @@
   let camera = null;
   let isRunning = false;
   let landmarkBuffer = [];
-  let sequenceLength = 45; // Must match EXPECTED_SEQUENCE_LENGTH in config.py
+  let sequenceLength = 60; // Must match EXPECTED_SEQUENCE_LENGTH in config.py
   let confidenceThreshold = 0.6;
 
   // Model loading state
@@ -475,16 +476,28 @@
   let modelLoadPromise = null;
 
   // Rep counting state
-  let repCount = 0;
+  const assignedReps = {{ assigned_reps }};
+  const taskExerciseId = {{ task_exercise_id|default:"null" }};
+  let repsRemaining = assignedReps;
+  let repsCompleted = 0;
   let lastState = "idle";
   let inExercise = false;
   let confidenceHistory = [];
   let sessionStartTime = null;
   let timerInterval = null;
 
+  // Angle-based rep counting
+  let exercisePhase = "idle"; // tracks current phase of exercise motion
+  let currentPoseLandmarks = null; // raw MediaPipe landmarks for angle computation
+
   // Prediction smoothing
   let predictionHistory = [];
   const SMOOTHING_WINDOW = 15;
+
+  // Frame throttling & processing guard
+  let isProcessing = false;
+  let frameCount = 0;
+  const PROCESS_EVERY_N_FRAMES = 2; // process every 2nd frame
 
   // DOM elements
   const videoElement = document.getElementById("videoElement");
@@ -717,36 +730,138 @@
     }
   }
 
-  function countReps(predictedClass, confidence) {
-    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(
-      /\s+/g,
-      "",
-    );
-    const normalizedPredicted = predictedClass
-      .toLowerCase()
-      .replace(/\s+/g, "");
+  /* ── Angle helper ── */
+  function computeAngleDeg(A, B, C) {
+    // Angle at vertex B between segments BA and BC (degrees)
+    const BA = [A.x - B.x, A.y - B.y, A.z - B.z];
+    const BC = [C.x - B.x, C.y - B.y, C.z - B.z];
+    const dot = BA[0]*BC[0] + BA[1]*BC[1] + BA[2]*BC[2];
+    const magBA = Math.sqrt(BA[0]**2 + BA[1]**2 + BA[2]**2) + 1e-6;
+    const magBC = Math.sqrt(BC[0]**2 + BC[1]**2 + BC[2]**2) + 1e-6;
+    let cosA = dot / (magBA * magBC);
+    cosA = Math.max(-1, Math.min(1, cosA));
+    return Math.acos(cosA) * 180 / Math.PI;
+  }
 
-    const isTargetExercise =
+  /* ── Check if classifier confirms the target exercise ── */
+  function isClassifierMatchingTarget(predictedClass, confidence) {
+    if (confidence < confidenceThreshold) return false;
+    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
+    const normalizedPredicted = predictedClass.toLowerCase().replace(/\s+/g, "");
+    return (
       normalizedPredicted.includes(normalizedTarget.substring(0, 4)) ||
-      normalizedTarget.includes(normalizedPredicted.substring(0, 4));
+      normalizedTarget.includes(normalizedPredicted.substring(0, 4))
+    );
+  }
 
-    if (confidence >= confidenceThreshold) {
-      if (isTargetExercise && !inExercise && lastState === "idle") {
-        inExercise = true;
-      } else if (!isTargetExercise && predictedClass === "idle" && inExercise) {
-        repCount++;
-        inExercise = false;
-        document.getElementById("repCount").textContent = repCount;
-      }
+  /* ── Called each time a valid rep is completed ── */
+  function onRepCompleted() {
+    if (repsRemaining <= 0) return; // already done
+    repsRemaining--;
+    repsCompleted++;
+    document.getElementById("repCount").textContent = repsRemaining;
+
+    if (repsRemaining <= 0) {
+      // All reps done – auto-save & stop
+      updateStatus("✅ All reps completed!", "ready");
+      saveProgress();
+      setTimeout(() => stopCamera(), 1500);
     }
+  }
 
-    lastState = isTargetExercise ? "exercise" : "idle";
+  /* ── Save completed reps to server ── */
+  function saveProgress() {
+    if (!taskExerciseId) return; // only save when launched from an assigned task
+    fetch(`/api/task-exercise/${taskExerciseId}/update-reps/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCSRFToken(),
+      },
+      body: JSON.stringify({ reps_completed: repsCompleted }),
+    }).catch(err => console.error('Failed to save progress:', err));
+  }
+
+  function getCSRFToken() {
+    const cookie = document.cookie.split(';').find(c => c.trim().startsWith('csrftoken='));
+    return cookie ? cookie.split('=')[1] : '';
+  }
+
+  /* ── Angle-based rep counting (only counts if classifier confirms correct exercise) ── */
+  function countReps(predictedClass, confidence) {
+    if (!currentPoseLandmarks) return;
+
+    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
+    const lm = currentPoseLandmarks;
+
+    // Gate: classifier must confirm the user is doing the selected exercise
+    const classifierMatch = isClassifierMatchingTarget(predictedClass, confidence);
+
+    // ── Jumping Jack: shoulder abduction (hip→shoulder→elbow) ──
+    if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
+      const leftAngle  = computeAngleDeg(lm[23], lm[11], lm[13]);
+      const rightAngle = computeAngleDeg(lm[24], lm[12], lm[14]);
+      const avg = (leftAngle + rightAngle) / 2;
+
+      if (exercisePhase === "idle" || exercisePhase === "down") {
+        if (avg > 130 && classifierMatch) exercisePhase = "up";   // arms raised
+      } else if (exercisePhase === "up") {
+        if (avg < 70 && classifierMatch) {                        // arms back down → 1 rep
+          exercisePhase = "down";
+          onRepCompleted();
+        }
+      }
+
+    // ── Push Up: elbow angle (shoulder→elbow→wrist) ──
+    } else if (normalizedTarget.includes("push")) {
+      const leftAngle  = computeAngleDeg(lm[11], lm[13], lm[15]);
+      const rightAngle = computeAngleDeg(lm[12], lm[14], lm[16]);
+      const avg = (leftAngle + rightAngle) / 2;
+
+      if (exercisePhase === "idle" || exercisePhase === "up") {
+        if (avg < 100 && classifierMatch) exercisePhase = "down"; // arms bent
+      } else if (exercisePhase === "down") {
+        if (avg > 155 && classifierMatch) {                       // arms extended → 1 rep
+          exercisePhase = "up";
+          onRepCompleted();
+        }
+      }
+
+    // ── Squat: knee angle (hip→knee→ankle) ──
+    } else if (normalizedTarget.includes("squat")) {
+      const leftAngle  = computeAngleDeg(lm[23], lm[25], lm[27]);
+      const rightAngle = computeAngleDeg(lm[24], lm[26], lm[28]);
+      const avg = (leftAngle + rightAngle) / 2;
+
+      if (exercisePhase === "idle" || exercisePhase === "up") {
+        if (avg < 110 && classifierMatch) exercisePhase = "down"; // knees bent
+      } else if (exercisePhase === "down") {
+        if (avg > 155 && classifierMatch) {                       // standing back up → 1 rep
+          exercisePhase = "up";
+          onRepCompleted();
+        }
+      }
+
+    // ── Fallback: classifier state toggle ──
+    } else {
+      if (confidence >= confidenceThreshold) {
+        if (classifierMatch && !inExercise && lastState === "idle") {
+          inExercise = true;
+        } else if (!classifierMatch && predictedClass === "idle" && inExercise) {
+          onRepCompleted();
+          inExercise = false;
+        }
+      }
+      lastState = classifierMatch ? "exercise" : "idle";
+    }
   }
 
   async function onPoseResults(results) {
     if (!isRunning) return;
 
-    // Just extract landmarks and run inference - no canvas drawing
+    // Store raw landmarks for angle-based rep counting
+    currentPoseLandmarks = results.poseLandmarks || null;
+
     const landmarks = extractLandmarks(results);
 
     if (landmarks) {
@@ -755,16 +870,21 @@
         landmarkBuffer.shift();
       }
 
-      if (landmarkBuffer.length === sequenceLength) {
-        const sequence = preprocessSequence(landmarkBuffer);
-        const probabilities = await runInference(sequence);
+      if (landmarkBuffer.length === sequenceLength && !isProcessing) {
+        isProcessing = true;
+        try {
+          const sequence = preprocessSequence(landmarkBuffer);
+          const probabilities = await runInference(sequence);
 
-        if (probabilities) {
-          updatePredictions(probabilities);
+          if (probabilities) {
+            updatePredictions(probabilities);
+          }
+
+          updateStatus(`Analyzing...`, "ready");
+        } finally {
+          isProcessing = false;
         }
-
-        updateStatus(`Analyzing...`, "ready");
-      } else {
+      } else if (landmarkBuffer.length < sequenceLength) {
         updateStatus(
           `Buffering (${landmarkBuffer.length}/${sequenceLength})`,
           "buffering",
@@ -869,13 +989,19 @@
   async function startCamera() {
     try {
       document.getElementById("cameraPlaceholder").style.display = "none";
+      videoElement.style.display = "block";
 
       isRunning = true;
       landmarkBuffer = [];
       predictionHistory = [];
       confidenceHistory = [];
-      repCount = 0;
-      document.getElementById("repCount").textContent = "0";
+      repsRemaining = assignedReps;
+      repsCompleted = 0;
+      exercisePhase = "idle";
+      currentPoseLandmarks = null;
+      lastState = "idle";
+      inExercise = false;
+      document.getElementById("repCount").textContent = assignedReps;
       document.getElementById("formScore").textContent = "--";
       document.getElementById("avgConfidence").textContent = "--";
 
@@ -889,8 +1015,10 @@
       camera = new Camera(videoElement, {
         onFrame: async () => {
           if (isRunning && modelsLoaded && pose) {
-            // Process pose in background - video shows directly without delay
-            await pose.send({ image: videoElement });
+            frameCount++;
+            if (frameCount % PROCESS_EVERY_N_FRAMES === 0) {
+              await pose.send({ image: videoElement });
+            }
           }
         },
         width: 1280,
@@ -914,6 +1042,7 @@
     } catch (error) {
       console.error("Camera error:", error);
       document.getElementById("cameraPlaceholder").style.display = "flex";
+      videoElement.style.display = "none";
       alert("Failed to start camera: " + error.message);
       isRunning = false;
       startBtn.disabled = false;
@@ -935,6 +1064,14 @@
     }
 
     landmarkBuffer = [];
+    frameCount = 0;
+    exercisePhase = "idle";
+    currentPoseLandmarks = null;
+
+    // Save progress if any reps were completed
+    if (repsCompleted > 0) {
+      saveProgress();
+    }
 
     startBtn.disabled = false;
     stopBtn.disabled = true;
@@ -961,11 +1098,11 @@
     const mins = Math.floor(elapsed / 60);
     const secs = elapsed % 60;
 
-    const score = Math.min(100, Math.round(repCount * 10 + avgConf * 50));
+    const score = Math.min(100, Math.round(repsCompleted * 10 + avgConf * 50));
 
     finalScore.textContent = score + "%";
     details.innerHTML = `
-        <p><strong>${repCount}</strong> reps completed</p>
+        <p><strong>${repsCompleted}</strong> of <strong>${assignedReps}</strong> reps completed</p>
         <p>Session time: <strong>${mins}:${secs
           .toString()
           .padStart(2, "0")}</strong></p>

@@ -181,13 +181,15 @@ class TaskExercise(models.Model):
         on_delete=models.CASCADE,
         related_name='task_exercises'
     )
+    assigned_reps = models.PositiveIntegerField(default=10, help_text="Number of reps assigned by the therapist")
+    reps_completed = models.PositiveIntegerField(default=0, help_text="Reps the patient has completed")
     
     class Meta:
         db_table = 'task_exercise'
         unique_together = ('task_id', 'exercise_id')
     
     def __str__(self):
-        return f"{self.task_id.task_id} - {self.exercise_id.name}"
+        return f"{self.task_id.task_id} - {self.exercise_id.name} ({self.reps_completed}/{self.assigned_reps})"
 
 
 class CustomRoutine(models.Model):
