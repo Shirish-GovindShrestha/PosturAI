@@ -1,5 +1,9 @@
-{% extends 'base.html' %} {% load static %} {% block title %}{{
-patient.patient_id.name }} — PosturAI{% endblock %} {% block content %}
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ patient.patient_id.name }} — PosturAI{% endblock %}
+
+{% block content %}
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0">
     <h1>{{ patient.patient_id.name }}</h1>
@@ -72,9 +76,11 @@ patient.patient_id.name }} — PosturAI{% endblock %} {% block content %}
         />
         <div class="exercise-content">
           <div class="exercise-icon">
-            {% if exercise.name == "Squat" %}🏋️ {% elif exercise.name ==
-            "Jumping Jack" %}🤸 {% elif exercise.name == "Push Up" %}💪 {% else
-            %}🏃{% endif %}
+            {% if exercise.name == "Squat" %}🏋️
+            {% elif exercise.name == "Jumping Jack" %}🤸
+            {% elif exercise.name == "Push Up" %}💪
+            {% else %}🏃
+            {% endif %}
           </div>
           <h3>{{ exercise.name }}</h3>
           <span class="badge badge-{{ exercise.difficulty_level }}"
