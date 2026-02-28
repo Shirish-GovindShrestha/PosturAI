@@ -216,6 +216,33 @@ def add_patient(request, patient_id):
 
 
 @login_required
+def routine_list(request):
+    """View all routines/tasks for a patient"""
+    if request.user.user_type != 'patient':
+        return redirect('dashboard')
+
+    try:
+        patient = Patient.objects.get(patient_id=request.user)
+        tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
+    except Patient.DoesNotExist:
+        patient = Patient.objects.create(patient_id=request.user)
+        tasks = []
+
+    # Compute counts
+    pending = tasks.filter(status='pending').count() if tasks else 0
+    in_progress = tasks.filter(status='in_progress').count() if tasks else 0
+    completed = tasks.filter(status='completed').count() if tasks else 0
+
+    context = {
+        'tasks': tasks,
+        'pending': pending,
+        'in_progress': in_progress,
+        'completed': completed,
+    }
+    return render(request, 'dashboard/routine_list.html', context)
+
+
+@login_required
 def exercises(request):
     """View all exercises"""
     exercises = Exercise.objects.all()

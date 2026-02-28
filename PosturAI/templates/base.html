@@ -16,32 +16,55 @@
   </head>
   <body>
     {% if user.is_authenticated %}
-    <nav class="navbar">
-      <div class="nav-brand">
-        <a href="{% url 'dashboard' %}">
-          <span class="brand-icon">+</span>PosturAI
-        </a>
-      </div>
-      <ul class="nav-links">
-        <li><a href="{% url 'dashboard' %}" class="nav-link">Dashboard</a></li>
-        {% if user.user_type == 'therapist' %}
-        <li>
-          <a href="{% url 'patient_list' %}" class="nav-link">Patients</a>
-        </li>
-        {% endif %}
-        <li><a href="{% url 'exercises' %}" class="nav-link">Exercises</a></li>
-      </ul>
-      <div class="nav-user">
-        <a href="{% url 'profile' %}" class="user-profile-link">
-          <span>{{ user.name }}</span>
-          <div class="user-avatar">{{ user.name|slice:":1"|upper }}</div>
-        </a>
-        <form action="{% url 'logout' %}" method="post" style="display: inline">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-ghost btn-sm">Logout</button>
-        </form>
-      </div>
-    </nav>
+    <div class="app-layout">
+      <nav class="sidebar">
+        <div class="sidebar-brand">
+          <a href="{% url 'dashboard' %}">
+            <span class="brand-icon">+</span>PosturAI
+          </a>
+        </div>
+        <ul class="sidebar-links">
+          <li>
+            <a href="{% url 'dashboard' %}" class="sidebar-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <span>Dashboard</span>
+            </a>
+          </li>
+          {% if user.user_type == 'therapist' %}
+          <li>
+            <a href="{% url 'patient_list' %}" class="sidebar-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Patients</span>
+            </a>
+          </li>
+          {% endif %}
+          <li>
+            <a href="{% url 'exercises' %}" class="sidebar-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+              <span>Exercises</span>
+            </a>
+          </li>
+          {% if user.user_type == 'patient' %}
+          <li>
+            <a href="{% url 'routine_list' %}" class="sidebar-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span>My Routines</span>
+            </a>
+          </li>
+          {% endif %}
+        </ul>
+        <div class="sidebar-footer">
+          <a href="{% url 'profile' %}" class="sidebar-user">
+            <div class="user-avatar">{{ user.name|slice:":1"|upper }}</div>
+            <span>{{ user.name }}</span>
+          </a>
+          <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm sidebar-logout">Logout</button>
+          </form>
+        </div>
+      </nav>
+      <div class="app-main">
     {% else %}
     <nav class="navbar navbar-landing">
       <div class="nav-brand">
@@ -62,16 +85,15 @@
     </nav>
     {% endif %}
 
-    <main
-      class="main-content {% if not user.is_authenticated %}main-landing{% endif %}"
-    >
+    <main class="main-content {% if user.is_authenticated %}main-authenticated{% else %}main-landing{% endif %}">
       {% if messages %}
       <div class="messages">
         {% for message in messages %}
         <div class="alert alert-{{ message.tags }}">{{ message }}</div>
         {% endfor %}
       </div>
-      {% endif %} {% block content %}{% endblock %}
+      {% endif %}
+      {% block content %}{% endblock %}
     </main>
 
     <footer class="footer">
@@ -79,6 +101,11 @@
         © 2026 PosturAI — Empowering better posture, one exercise at a time.
       </p>
     </footer>
+
+    {% if user.is_authenticated %}
+      </div>{# .app-main #}
+    </div>{# .app-layout #}
+    {% endif %}
 
     {% block extra_js %}{% endblock %}
   </body>

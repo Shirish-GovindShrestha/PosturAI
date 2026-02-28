@@ -12,4 +12,5 @@ urlpatterns = [
     path('patients/<str:patient_id>/add/', views.add_patient, name='add_patient'),
     path('exercises/', views.exercises, name='exercises'),
     path('exercises/<str:exercise_id>/perform/', views.perform_exercise, name='perform_exercise'),
+    path('routines/', views.routine_list, name='routine_list'),
 ]

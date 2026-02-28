@@ -1,0 +1,89 @@
+{% extends 'base.html' %} {% load static %} {% block title %}My Routines — PosturAI{% endblock %} {% block content %}
+<div class="dashboard-header">
+  <h1>My Routines</h1>
+  <p>Track your assigned exercises and progress</p>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card stat-warning">
+    <div class="stat-icon">⏳</div>
+    <div class="stat-value">{{ pending }}</div>
+    <div class="stat-label">Pending</div>
+  </div>
+  <div class="stat-card stat-primary">
+    <div class="stat-icon">🔄</div>
+    <div class="stat-value">{{ in_progress }}</div>
+    <div class="stat-label">In Progress</div>
+  </div>
+  <div class="stat-card stat-success">
+    <div class="stat-icon">✅</div>
+    <div class="stat-value">{{ completed }}</div>
+    <div class="stat-label">Completed</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">📋</span>
+      All Routines
+    </h2>
+    <a href="{% url 'exercises' %}" class="btn btn-outline btn-sm">Browse Exercises</a>
+  </div>
+
+  {% if tasks %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Date Assigned</th>
+          <th>Exercises</th>
+          <th>Status</th>
+          <th>Notes</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr>
+          <td>{{ task.assigned_date|date:"M d, Y" }}</td>
+          <td>
+            {% for te in task.task_exercises.all %}
+            <span class="badge badge-exercise">{{ te.exercise_id.name }}</span>
+            {% empty %} — {% endfor %}
+          </td>
+          <td>
+            <span class="badge badge-{{ task.status }}">{{ task.status|title }}</span>
+          </td>
+          <td style="max-width: 200px">
+            {{ task.notes|default:"—"|truncatewords:8 }}
+          </td>
+          <td>
+            {% if task.status == 'pending' or task.status == 'in_progress' %}
+              {% with first_exercise=task.task_exercises.first %}
+                {% if first_exercise %}
+                  <a href="{% url 'perform_exercise' first_exercise.exercise_id.exercise_id %}" class="btn btn-primary btn-sm">
+                    {% if task.status == 'in_progress' %}Continue{% else %}Start{% endif %}
+                  </a>
+                {% else %}
+                  <span class="btn btn-outline btn-sm" style="opacity: 0.5">No Exercises</span>
+                {% endif %}
+              {% endwith %}
+            {% else %}
+              <span class="badge badge-completed">Done</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon">📋</div>
+    <h3>No routines yet</h3>
+    <p>Your therapist will assign exercises for you to complete. Check back soon!</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
