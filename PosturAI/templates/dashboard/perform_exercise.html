@@ -37,6 +37,92 @@
     min-height: 400px;
   }
 
+  /* Fullscreen mode */
+  .video-container.fullscreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 9999;
+    border-radius: 0;
+    min-height: 100vh;
+  }
+
+  .fullscreen-overlay {
+    display: none;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 1rem 1.5rem;
+    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+    color: white;
+    z-index: 10;
+  }
+
+  .video-container.fullscreen .fullscreen-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .fs-stat {
+    text-align: center;
+  }
+
+  .fs-stat-value {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .fs-stat-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.8;
+    margin-top: 0.15rem;
+  }
+
+  .fullscreen-btn {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: rgba(0,0,0,0.6);
+    border: none;
+    color: white;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1.2rem;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+
+  .fullscreen-btn:hover {
+    background: rgba(0,0,0,0.85);
+  }
+
+  .fs-exit-btn {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    padding: 0.4rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: background 0.2s;
+  }
+
+  .fs-exit-btn:hover {
+    background: rgba(255,255,255,0.3);
+  }
+
   #videoElement {
     width: 100%;
     height: auto;
@@ -220,6 +306,65 @@
     padding: 1.5rem;
   }
 
+  /* Full-page loading overlay */
+  .page-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: var(--gray-50, #f8fafc);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    transition: opacity 0.4s ease;
+  }
+
+  .page-loading-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading-icon {
+    font-size: 3.5rem;
+    animation: pulse-icon 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-icon {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.15); opacity: 0.7; }
+  }
+
+  .loading-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--gray-800, #1e293b);
+  }
+
+  .loading-subtitle {
+    font-size: 0.95rem;
+    color: var(--gray-500, #64748b);
+    max-width: 300px;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .loading-bar-track {
+    width: 260px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--gray-200, #e2e8f0);
+    overflow: hidden;
+  }
+
+  .loading-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: #0891b2;
+    transition: width 0.5s ease;
+  }
+
   .spinner {
     border: 3px solid var(--gray-200);
     border-top: 3px solid var(--primary-600);
@@ -240,6 +385,15 @@
   }
 </style>
 {% endblock %} {% block content %}
+<div class="page-loading-overlay" id="pageLoadingOverlay">
+  <div class="loading-icon">🤖</div>
+  <div class="loading-title">Preparing Your Session</div>
+  <div class="loading-subtitle" id="loadingStatus">Loading AI models...</div>
+  <div class="loading-bar-track">
+    <div class="loading-bar-fill" id="loadingBarFill"></div>
+  </div>
+</div>
+
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0">
     <h1>
@@ -251,7 +405,7 @@
 
 <div class="perform-container">
   <div class="video-section">
-    <div class="video-container">
+    <div class="video-container" id="videoContainer">
       <video id="videoElement" playsinline></video>
       <canvas id="canvasElement"></canvas>
       <div class="camera-placeholder" id="cameraPlaceholder">
@@ -260,6 +414,22 @@
         <p style="opacity: 0.7; font-size: 0.9rem">
           Click "Start Camera" below to begin
         </p>
+      </div>
+      <button class="fullscreen-btn" id="fullscreenBtn" title="Fullscreen">⛶</button>
+      <div class="fullscreen-overlay" id="fullscreenOverlay">
+        <div class="fs-stat">
+          <div class="fs-stat-value" id="fsReps">--</div>
+          <div class="fs-stat-label">Reps Left</div>
+        </div>
+        <div class="fs-stat">
+          <div class="fs-stat-value" id="fsTime">0:00</div>
+          <div class="fs-stat-label">Time</div>
+        </div>
+        <div class="fs-stat">
+          <div class="fs-stat-value" id="fsScore">--</div>
+          <div class="fs-stat-label">Score</div>
+        </div>
+        <button class="fs-exit-btn" id="fsExitBtn">Exit Fullscreen</button>
       </div>
     </div>
 
@@ -438,7 +608,7 @@
 
   // Form feedback state
   let lastFeedbackTime = 0;
-  const FEEDBACK_COOLDOWN = 3000; // ms between feedback messages
+  const FEEDBACK_COOLDOWN = 10000; // ms between feedback messages
   let encouragementShown = { oneThird: false, half: false, twoThirds: false };
 
   // Voice feedback (TTS)
@@ -482,23 +652,50 @@
   }
 
   async function init() {
-    // Enable button immediately - don't wait for models
     setupEventListeners();
+    startBtn.disabled = true;
+
+    const bar = document.getElementById('loadingBarFill');
+    const statusEl = document.getElementById('loadingStatus');
+
+    // Show loading progress
+    bar.style.width = '20%';
+    statusEl.textContent = 'Loading exercise classifier...';
+
+    // Load models
+    try {
+      await loadModelsInBackground(() => {
+        bar.style.width = '80%';
+        statusEl.textContent = 'Warming up pose detection...';
+      });
+      bar.style.width = '100%';
+      statusEl.textContent = 'Ready!';
+    } catch(e) {
+      bar.style.width = '100%';
+      statusEl.textContent = 'Loaded (some models may retry)';
+    }
+
+    // Dismiss loading overlay
+    setTimeout(() => {
+      const overlay = document.getElementById('pageLoadingOverlay');
+      overlay.classList.add('hidden');
+      setTimeout(() => overlay.remove(), 400);
+    }, 400);
+
     startBtn.disabled = false;
     updateStatus("Ready to start", "ready");
-
-    // Start loading models in background
-    loadModelsInBackground();
   }
 
-  async function loadModelsInBackground() {
+  async function loadModelsInBackground(onOnnxDone) {
     if (modelsLoading || modelsLoaded) return modelLoadPromise;
 
     modelsLoading = true;
     modelLoadPromise = (async () => {
       try {
-        // Load both models in parallel
-        await Promise.all([loadONNXModel(), initMediaPipe()]);
+        // Load ONNX first, then MediaPipe (so we can update progress)
+        await loadONNXModel();
+        if (onOnnxDone) onOnnxDone();
+        await initMediaPipe();
         modelsLoaded = true;
         console.log("All models loaded successfully");
       } catch (error) {
@@ -535,6 +732,19 @@
     });
 
     pose.onResults(onPoseResults);
+
+    // Force MediaPipe to download WASM + model files NOW by sending a dummy frame
+    // This eliminates the ~8-10s delay on first real pose.send() call
+    try {
+      const dummyCanvas = document.createElement('canvas');
+      dummyCanvas.width = 64;
+      dummyCanvas.height = 64;
+      dummyCanvas.getContext('2d').fillRect(0, 0, 64, 64);
+      await pose.send({ image: dummyCanvas });
+      console.log('MediaPipe pose warm-up complete');
+    } catch (e) {
+      console.log('MediaPipe warm-up send done (may show warning):', e.message);
+    }
   }
 
   function extractLandmarks(results) {
@@ -819,8 +1029,8 @@
       const rightKnee = computeAngleDeg(lm[24], lm[26], lm[28]);
       const avgKnee = (leftKnee + rightKnee) / 2;
 
-      // Check if not squatting deep enough (only warn if very shallow)
-      if (exercisePhase === 'up' || exercisePhase === 'idle') {
+      // Check if not squatting deep enough (only during active squat descent)
+      if (exercisePhase === 'down') {
         if (avgKnee > 140 && avgKnee < 165) {
           showFormFeedback('Try to squat a bit deeper!', 'warning');
         }
@@ -944,14 +1154,20 @@
         }
       }
 
-    // ── Squat: knee angle (hip→knee→ankle) ──
+    // ── Squat: knee angle (hip→knee→ankle) + hip angle to avoid false reps from walking ──
     } else if (normalizedTarget.includes("squat")) {
       const leftAngle  = computeAngleDeg(lm[23], lm[25], lm[27]);
       const rightAngle = computeAngleDeg(lm[24], lm[26], lm[28]);
       const avg = (leftAngle + rightAngle) / 2;
 
+      // Hip angle (shoulder→hip→knee) — squats bend hips significantly, walking does not
+      const leftHip  = computeAngleDeg(lm[11], lm[23], lm[25]);
+      const rightHip = computeAngleDeg(lm[12], lm[24], lm[26]);
+      const avgHip = (leftHip + rightHip) / 2;
+
       if (exercisePhase === "idle" || exercisePhase === "up") {
-        if (avg < 120 && canCount) exercisePhase = "down"; // knees bent
+        // Enter squat only when: knees are deeply bent AND hips are bent AND classifier confirms
+        if (avg < 100 && avgHip < 130 && classifierMatch) exercisePhase = "down";
       } else if (exercisePhase === "down") {
         if (avg > 155) {                                    // standing back up → 1 rep
           exercisePhase = "up";
@@ -1083,9 +1299,18 @@
     const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
     const mins = Math.floor(elapsed / 60);
     const secs = elapsed % 60;
-    document.getElementById("sessionTime").textContent = `${mins}:${secs
-      .toString()
-      .padStart(2, "0")}`;
+    const timeStr = `${mins}:${secs.toString().padStart(2, "0")}`;
+    document.getElementById("sessionTime").textContent = timeStr;
+    updateFullscreenOverlay();
+  }
+
+  function updateFullscreenOverlay() {
+    document.getElementById('fsReps').textContent = repsRemaining;
+    const elapsed = sessionStartTime ? Math.floor((Date.now() - sessionStartTime) / 1000) : 0;
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+    document.getElementById('fsTime').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+    document.getElementById('fsScore').textContent = document.getElementById('formScore').textContent;
   }
 
   async function startCamera() {
@@ -1110,15 +1335,23 @@
       document.getElementById("formScore").textContent = "--";
       document.getElementById("avgConfidence").textContent = "--";
 
-      sessionStartTime = Date.now();
-      timerInterval = setInterval(updateTimer, 1000);
+      // Timer will start when first frame arrives (not now)
+      sessionStartTime = null;
+      timerInterval = null;
 
       startBtn.disabled = true;
       stopBtn.disabled = false;
 
-      // Start camera immediately - video element shows directly
+      updateStatus("Starting camera...", "loading");
+
       camera = new Camera(videoElement, {
         onFrame: async () => {
+          // Start timer on very first frame (camera is actually live)
+          if (!sessionStartTime) {
+            sessionStartTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+            updateStatus("Camera started", "ready");
+          }
           if (isRunning && modelsLoaded && pose) {
             frameCount++;
             if (frameCount % PROCESS_EVERY_N_FRAMES === 0) {
@@ -1131,11 +1364,15 @@
       });
 
       await camera.start();
+
+      // Show fullscreen button
+      document.getElementById('fullscreenBtn').style.display = 'flex';
+
       updateStatus("Camera started", "ready");
 
-      // Ensure models are loaded (load if not already)
+      // Ensure models are loaded (should already be, but just in case)
       if (!modelsLoaded) {
-        updateStatus("Loading AI models...", "loading");
+        updateStatus("Finishing model load...", "loading");
         try {
           await loadModelsInBackground();
           updateStatus("Ready - Start moving!", "ready");
@@ -1177,6 +1414,10 @@
     if (repsCompleted > 0) {
       saveProgress();
     }
+
+    // Exit fullscreen and hide button
+    document.getElementById('videoContainer').classList.remove('fullscreen');
+    document.getElementById('fullscreenBtn').style.display = 'none';
 
     startBtn.disabled = false;
     stopBtn.disabled = true;
@@ -1246,6 +1487,20 @@
         document.getElementById("thresholdValue").textContent =
           e.target.value + "%";
       });
+
+    // Fullscreen toggle
+    const videoContainer = document.getElementById('videoContainer');
+    document.getElementById('fullscreenBtn').addEventListener('click', () => {
+      videoContainer.classList.add('fullscreen');
+      updateFullscreenOverlay();
+    });
+    document.getElementById('fsExitBtn').addEventListener('click', () => {
+      videoContainer.classList.remove('fullscreen');
+    });
+    // ESC key exits fullscreen
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') videoContainer.classList.remove('fullscreen');
+    });
   }
 
   // Initialize on load
