@@ -406,7 +406,7 @@
   let camera = null;
   let isRunning = false;
   let landmarkBuffer = [];
-  let sequenceLength = 60; // Must match EXPECTED_SEQUENCE_LENGTH in config.py
+  let sequenceLength = 45; // Must match EXPECTED_SEQUENCE_LENGTH in config.py
   let confidenceThreshold = 0.6;
 
   // Model loading state
@@ -415,8 +415,8 @@
   let modelLoadPromise = null;
 
   // Rep counting state
-  const assignedReps = {{ assigned_reps }};
-  const taskExerciseId = {{ task_exercise_id|default:"null" }};
+  const assignedReps = parseInt("{{ assigned_reps|default:'10' }}", 10);
+  const taskExerciseId = "{{ task_exercise_id|default:'null' }}" === "null" ? null : parseInt("{{ task_exercise_id|default:'null' }}", 10);
   let repsRemaining = assignedReps;
   let repsCompleted = 0;
   let lastState = "idle";
@@ -428,6 +428,9 @@
   // Angle-based rep counting
   let exercisePhase = "idle"; // tracks current phase of exercise motion
   let currentPoseLandmarks = null; // raw MediaPipe landmarks for angle computation
+  let lastClassifierMatchTime = 0; // timestamp of last classifier match
+  const CLASSIFIER_GRACE_MS = 3000; // allow angle counting for 3s after last classifier match
+  let repCooldown = false; // prevent double-counting
 
   // Prediction smoothing
   let predictionHistory = [];
@@ -778,7 +781,16 @@
       const leftLeg = computeAngleDeg(lm[23], lm[25], lm[27]);
       const rightLeg = computeAngleDeg(lm[24], lm[26], lm[28]);
       if (avgArm > 120 && leftLeg > 170 && rightLeg > 170) {
-        showFormFeedback('🦵 Spread your legs wider!', 'warning');
+        showFormFeedback('Spread your legs wider!', 'warning');
+      }
+      // Check if legs aren't moving at all (ankles too close together when arms are up)
+      const ankleSpread = Math.abs(lm[27].x - lm[28].x);
+      if (avgArm > 120 && ankleSpread < 0.08) {
+        showFormFeedback('Move your feet apart when arms go up!', 'warning');
+      }
+      // Check if feet don't come back together when arms are down
+      if (avgArm < 60 && ankleSpread > 0.18) {
+        showFormFeedback('Bring your feet back together!', 'warning');
       }
 
     // Push Up form checks
@@ -829,22 +841,41 @@
   /* ── Called each time a valid rep is completed ── */
   function onRepCompleted() {
     if (repsRemaining <= 0) return; // already done
+    if (repCooldown) return; // prevent double-counting
+    repCooldown = true;
+    setTimeout(() => { repCooldown = false; }, 800); // 800ms cooldown between reps
+
     repsRemaining--;
     repsCompleted++;
     document.getElementById("repCount").textContent = repsRemaining;
 
-    // Show "Nice rep!" feedback
-    showFormFeedback('✅ Nice rep!', 'success');
+    // Play a short beep for each rep
+    playRepBeep();
 
-    // Check for milestone encouragement
+    // Only speak encouragement at milestones (1/3, 1/2, 2/3), not every rep
     checkEncouragement();
 
     if (repsRemaining <= 0) {
       // All reps done – auto-save & stop
-      updateStatus("✅ All reps completed!", "ready");
+      speakFeedback('All reps completed! Great work!');
       saveProgress();
-      setTimeout(() => stopCamera(), 1500);
+      setTimeout(() => stopCamera(), 2000);
     }
+  }
+
+  /* ── Short beep sound on each rep ── */
+  function playRepBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.value = 0.3;
+      osc.start();
+      osc.stop(ctx.currentTime + 0.12);
+    } catch(e) { /* ignore if AudioContext unavailable */ }
   }
 
   /* ── Save completed reps to server ── */
@@ -865,15 +896,23 @@
     return cookie ? cookie.split('=')[1] : '';
   }
 
-  /* ── Angle-based rep counting (only counts if classifier confirms correct exercise) ── */
+  /* ── Angle-based rep counting ── */
+  /* Uses a classifier grace period: once the classifier confirms the target
+     exercise, angle-based counting is allowed for CLASSIFIER_GRACE_MS even
+     if the classifier prediction temporarily drifts (due to smoothing lag). */
   function countReps(predictedClass, confidence) {
     if (!currentPoseLandmarks) return;
 
     const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
     const lm = currentPoseLandmarks;
 
-    // Gate: classifier must confirm the user is doing the selected exercise
+    // Update classifier match timestamp
     const classifierMatch = isClassifierMatchingTarget(predictedClass, confidence);
+    if (classifierMatch) lastClassifierMatchTime = Date.now();
+
+    // Allow counting if classifier matched recently (grace period)
+    const withinGrace = (Date.now() - lastClassifierMatchTime) < CLASSIFIER_GRACE_MS;
+    const canCount = classifierMatch || withinGrace;
 
     // ── Jumping Jack: shoulder abduction (hip→shoulder→elbow) ──
     if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
@@ -882,9 +921,9 @@
       const avg = (leftAngle + rightAngle) / 2;
 
       if (exercisePhase === "idle" || exercisePhase === "down") {
-        if (avg > 130 && classifierMatch) exercisePhase = "up";   // arms raised
+        if (avg > 130 && canCount) exercisePhase = "up";   // arms raised
       } else if (exercisePhase === "up") {
-        if (avg < 70 && classifierMatch) {                        // arms back down → 1 rep
+        if (avg < 70) {                                     // arms back down → 1 rep
           exercisePhase = "down";
           onRepCompleted();
         }
@@ -897,9 +936,9 @@
       const avg = (leftAngle + rightAngle) / 2;
 
       if (exercisePhase === "idle" || exercisePhase === "up") {
-        if (avg < 100 && classifierMatch) exercisePhase = "down"; // arms bent
+        if (avg < 100 && canCount) exercisePhase = "down"; // arms bent
       } else if (exercisePhase === "down") {
-        if (avg > 155 && classifierMatch) {                       // arms extended → 1 rep
+        if (avg > 155) {                                    // arms extended → 1 rep
           exercisePhase = "up";
           onRepCompleted();
         }
@@ -912,9 +951,9 @@
       const avg = (leftAngle + rightAngle) / 2;
 
       if (exercisePhase === "idle" || exercisePhase === "up") {
-        if (avg < 110 && classifierMatch) exercisePhase = "down"; // knees bent
+        if (avg < 120 && canCount) exercisePhase = "down"; // knees bent
       } else if (exercisePhase === "down") {
-        if (avg > 155 && classifierMatch) {                       // standing back up → 1 rep
+        if (avg > 155) {                                    // standing back up → 1 rep
           exercisePhase = "up";
           onRepCompleted();
         }
@@ -1064,6 +1103,8 @@
       currentPoseLandmarks = null;
       lastState = "idle";
       inExercise = false;
+      lastClassifierMatchTime = 0;
+      repCooldown = false;
       encouragementShown = { oneThird: false, half: false, twoThirds: false };
       document.getElementById("repCount").textContent = assignedReps;
       document.getElementById("formScore").textContent = "--";
