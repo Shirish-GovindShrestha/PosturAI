@@ -60,63 +60,6 @@
     padding: 2rem;
   }
 
-  .overlay-info {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    right: 20px;
-    background: rgba(0, 0, 0, 0.75);
-    padding: 1rem 1.25rem;
-    border-radius: 10px;
-    color: white;
-  }
-
-  .prediction-text {
-    font-size: 1.5rem;
-    font-weight: bold;
-    margin-bottom: 0.5rem;
-  }
-
-  .confidence-bar-container {
-    background: rgba(255, 255, 255, 0.2);
-    height: 12px;
-    border-radius: 6px;
-    overflow: hidden;
-    margin-top: 0.5rem;
-  }
-
-  .confidence-bar {
-    height: 100%;
-    background: linear-gradient(90deg, #22c55e, #4ade80);
-    transition: width 0.3s ease;
-    border-radius: 6px;
-  }
-
-  .confidence-text {
-    text-align: right;
-    margin-top: 0.25rem;
-    font-size: 0.85rem;
-    opacity: 0.9;
-  }
-
-  .status-badge {
-    display: inline-block;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 0.8rem;
-    margin-top: 0.5rem;
-  }
-
-  .status-loading {
-    background: #f59e0b;
-  }
-  .status-ready {
-    background: #22c55e;
-  }
-  .status-buffering {
-    background: #3b82f6;
-  }
-
   .stats-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -238,29 +181,39 @@
   }
 
   .performance-summary {
-    background: linear-gradient(135deg, var(--primary-500), var(--primary-700));
+    background: linear-gradient(135deg, #0891b2, #0e7490);
     color: white;
-    padding: 1.5rem;
-    border-radius: 12px;
+    padding: 2.5rem 2rem;
+    border-radius: 16px;
     text-align: center;
     display: none;
+    box-shadow: 0 15px 40px rgba(8, 145, 178, 0.3);
   }
 
   .performance-summary h3 {
     margin-bottom: 1rem;
-    font-size: 1.25rem;
+    font-size: 1.5rem;
+    font-weight: 700;
   }
 
   .performance-score {
-    font-size: 3rem;
+    font-size: 4rem;
     font-weight: 800;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.2);
   }
 
   .performance-details {
     margin-top: 1rem;
-    font-size: 0.9rem;
-    opacity: 0.9;
+    font-size: 1rem;
+    opacity: 1;
+    line-height: 1.8;
   }
+
+  .performance-details p {
+    margin: 0.25rem 0;
+  }
+
+
 
   .loading-spinner {
     text-align: center;
@@ -307,20 +260,6 @@
         <p style="opacity: 0.7; font-size: 0.9rem">
           Click "Start Camera" below to begin
         </p>
-      </div>
-      <div class="overlay-info" id="overlayInfo" style="display: none">
-        <div class="prediction-text" id="predictionText">Initializing...</div>
-        <div class="confidence-bar-container">
-          <div
-            class="confidence-bar"
-            id="confidenceBar"
-            style="width: 0%"
-          ></div>
-        </div>
-        <div class="confidence-text" id="confidenceText">0%</div>
-        <div class="status-badge status-loading" id="statusBadge">
-          Loading Model...
-        </div>
       </div>
     </div>
 
@@ -494,6 +433,16 @@
   let predictionHistory = [];
   const SMOOTHING_WINDOW = 15;
 
+  // Form feedback state
+  let lastFeedbackTime = 0;
+  const FEEDBACK_COOLDOWN = 3000; // ms between feedback messages
+  let encouragementShown = { oneThird: false, half: false, twoThirds: false };
+
+  // Voice feedback (TTS)
+  let speechSynth = window.speechSynthesis;
+  let lastVoiceTime = 0;
+  const VOICE_COOLDOWN = 4000; // ms between voice messages
+
   // Frame throttling & processing guard
   let isProcessing = false;
   let frameCount = 0;
@@ -503,7 +452,6 @@
   const videoElement = document.getElementById("videoElement");
   const startBtn = document.getElementById("startBtn");
   const stopBtn = document.getElementById("stopBtn");
-  const overlayInfo = document.getElementById("overlayInfo");
 
   function getSmoothedPrediction(probabilities) {
     const maxIndex = probabilities.indexOf(Math.max(...probabilities));
@@ -754,12 +702,142 @@
     );
   }
 
+  /* ── Strip emoji from text for voice ── */
+  function stripEmoji(str) {
+    return str.replace(/[\u{1F300}-\u{1FAD6}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{2702}-\u{27B0}\u{2B05}-\u{2B07}\u{2934}-\u{2935}\u{25AA}-\u{25FE}\u{2B1B}-\u{2B1C}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}⬆⬇✅❌⭐️🔻]+/gu, '').trim();
+  }
+
+  /* ── Speak a message using TTS ── */
+  function speakFeedback(message) {
+    const now = Date.now();
+    if (now - lastVoiceTime < VOICE_COOLDOWN) return;
+    if (!speechSynth) return;
+    lastVoiceTime = now;
+
+    speechSynth.cancel(); // stop any ongoing speech
+    const cleanMsg = stripEmoji(message);
+    if (!cleanMsg) return;
+    const utterance = new SpeechSynthesisUtterance(cleanMsg);
+    utterance.rate = 1.1;
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    speechSynth.speak(utterance);
+  }
+
+  /* ── Form feedback (voice only) ── */
+  function showFormFeedback(message, type = 'warning') {
+    const now = Date.now();
+    if (now - lastFeedbackTime < FEEDBACK_COOLDOWN) return;
+    lastFeedbackTime = now;
+    speakFeedback(message);
+  }
+
+  /* ── Encouragement messages at milestones ── */
+  function checkEncouragement() {
+    if (assignedReps <= 1) return;
+    const progress = repsCompleted / assignedReps;
+
+    const messages = [
+      { key: 'oneThird',   threshold: 1/3, emoji: '💪', text: 'Great start! Keep it up!' },
+      { key: 'half',       threshold: 1/2, emoji: '🔥', text: 'Halfway there! You\'re crushing it!' },
+      { key: 'twoThirds',  threshold: 2/3, emoji: '🚀', text: 'Almost done! Stay strong!' },
+    ];
+
+    for (const m of messages) {
+      if (progress >= m.threshold && !encouragementShown[m.key]) {
+        encouragementShown[m.key] = true;
+        showEncouragement(m.emoji, m.text);
+        break;
+      }
+    }
+  }
+
+  function showEncouragement(emoji, text) {
+    speakFeedback(text);
+  }
+
+  /* ── Exercise-specific form checks ── */
+  function checkExerciseForm() {
+    if (!currentPoseLandmarks) return;
+    const lm = currentPoseLandmarks;
+    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
+
+    // Jumping Jack form checks
+    if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
+      const leftArmAngle  = computeAngleDeg(lm[23], lm[11], lm[13]);
+      const rightArmAngle = computeAngleDeg(lm[24], lm[12], lm[14]);
+      const avgArm = (leftArmAngle + rightArmAngle) / 2;
+
+      // Check if arms are barely moving
+      if (exercisePhase === 'idle' || exercisePhase === 'down') {
+        if (avgArm > 40 && avgArm < 90) {
+          showFormFeedback('⬆️ Raise your arms higher!', 'warning');
+        }
+      }
+      // Check leg spread using hip-knee-ankle
+      const leftLeg = computeAngleDeg(lm[23], lm[25], lm[27]);
+      const rightLeg = computeAngleDeg(lm[24], lm[26], lm[28]);
+      if (avgArm > 120 && leftLeg > 170 && rightLeg > 170) {
+        showFormFeedback('🦵 Spread your legs wider!', 'warning');
+      }
+
+    // Push Up form checks
+    } else if (normalizedTarget.includes("push")) {
+      const leftElbow  = computeAngleDeg(lm[11], lm[13], lm[15]);
+      const rightElbow = computeAngleDeg(lm[12], lm[14], lm[16]);
+      const avgElbow = (leftElbow + rightElbow) / 2;
+
+      // Check if not going low enough
+      if (exercisePhase === 'up' || exercisePhase === 'idle') {
+        if (avgElbow > 120 && avgElbow < 155) {
+          showFormFeedback('⬇️ Go lower! Bend your elbows more', 'warning');
+        }
+      }
+      // Check hip sag (shoulder-hip-ankle alignment)
+      const leftHipAngle = computeAngleDeg(lm[11], lm[23], lm[27]);
+      const rightHipAngle = computeAngleDeg(lm[12], lm[24], lm[28]);
+      const avgHip = (leftHipAngle + rightHipAngle) / 2;
+      if (avgHip < 150) {
+        showFormFeedback('🔻 Keep your body straight, don\'t sag!', 'warning');
+      }
+
+    // Squat form checks
+    } else if (normalizedTarget.includes("squat")) {
+      const leftKnee  = computeAngleDeg(lm[23], lm[25], lm[27]);
+      const rightKnee = computeAngleDeg(lm[24], lm[26], lm[28]);
+      const avgKnee = (leftKnee + rightKnee) / 2;
+
+      // Check if not squatting deep enough (only warn if very shallow)
+      if (exercisePhase === 'up' || exercisePhase === 'idle') {
+        if (avgKnee > 140 && avgKnee < 165) {
+          showFormFeedback('Try to squat a bit deeper!', 'warning');
+        }
+      }
+      // Check knee cave (knees going inward) by comparing knee X to ankle X
+      const leftKneeX = lm[25].x;
+      const leftAnkleX = lm[27].x;
+      const rightKneeX = lm[26].x;
+      const rightAnkleX = lm[28].x;
+      if (avgKnee < 110) { // only check when deeply squatting
+        if (Math.abs(leftKneeX - leftAnkleX) > 0.12 || Math.abs(rightKneeX - rightAnkleX) > 0.12) {
+          showFormFeedback('🦵 Keep knees over your toes!', 'warning');
+        }
+      }
+    }
+  }
+
   /* ── Called each time a valid rep is completed ── */
   function onRepCompleted() {
     if (repsRemaining <= 0) return; // already done
     repsRemaining--;
     repsCompleted++;
     document.getElementById("repCount").textContent = repsRemaining;
+
+    // Show "Nice rep!" feedback
+    showFormFeedback('✅ Nice rep!', 'success');
+
+    // Check for milestone encouragement
+    checkEncouragement();
 
     if (repsRemaining <= 0) {
       // All reps done – auto-save & stop
@@ -880,6 +958,9 @@
             updatePredictions(probabilities);
           }
 
+          // Check exercise form regardless of inference
+          checkExerciseForm();
+
           updateStatus(`Analyzing...`, "ready");
         } finally {
           isProcessing = false;
@@ -891,10 +972,8 @@
         );
       }
     } else {
-      updateStatus("No pose detected", "buffering");
+      // No pose detected - just continue
     }
-
-    overlayInfo.style.display = "block";
   }
 
   function updatePredictions(probabilities) {
@@ -918,21 +997,6 @@
     }
 
     countReps(predictedClass, confidence);
-
-    const predictionText = document.getElementById("predictionText");
-    const confidenceBar = document.getElementById("confidenceBar");
-    const confidenceText = document.getElementById("confidenceText");
-
-    if (confidence >= confidenceThreshold) {
-      predictionText.textContent = predictedClass;
-      predictionText.style.color = "#22c55e";
-    } else {
-      predictionText.textContent = "Keep Moving...";
-      predictionText.style.color = "#f59e0b";
-    }
-
-    confidenceBar.style.width = confidence * 100 + "%";
-    confidenceText.textContent = (confidence * 100).toFixed(1) + "%";
 
     updateProbabilityChart(probabilities);
   }
@@ -970,9 +1034,8 @@
   }
 
   function updateStatus(text, type) {
-    const statusBadge = document.getElementById("statusBadge");
-    statusBadge.textContent = text;
-    statusBadge.className = "status-badge status-" + type;
+    // Status is shown in sidebar only, no overlay
+    console.log(`[Status] ${text}`);
   }
 
   function updateTimer() {
@@ -1001,6 +1064,7 @@
       currentPoseLandmarks = null;
       lastState = "idle";
       inExercise = false;
+      encouragementShown = { oneThird: false, half: false, twoThirds: false };
       document.getElementById("repCount").textContent = assignedReps;
       document.getElementById("formScore").textContent = "--";
       document.getElementById("avgConfidence").textContent = "--";
@@ -1076,8 +1140,6 @@
     startBtn.disabled = false;
     stopBtn.disabled = true;
 
-    overlayInfo.style.display = "none";
-
     showPerformanceSummary();
   }
 
@@ -1100,9 +1162,25 @@
 
     const score = Math.min(100, Math.round(repsCompleted * 10 + avgConf * 50));
 
+    const completionPct = assignedReps > 0 ? Math.round((repsCompleted / assignedReps) * 100) : 0;
+    let summaryEmoji = '🎉';
+    let summaryMessage = 'Great job!';
+    if (completionPct === 100) {
+      summaryEmoji = '🏆';
+      summaryMessage = 'Perfect! All reps completed!';
+    } else if (completionPct >= 50) {
+      summaryEmoji = '👏';
+      summaryMessage = 'Good effort! Keep practicing!';
+    } else {
+      summaryEmoji = '💪';
+      summaryMessage = 'Keep going, you\'ll get there!';
+    }
+
     finalScore.textContent = score + "%";
     details.innerHTML = `
-        <p><strong>${repsCompleted}</strong> of <strong>${assignedReps}</strong> reps completed</p>
+        <p style="font-size:1.5rem; margin-bottom:0.5rem">${summaryEmoji}</p>
+        <p style="font-size:1.1rem; font-weight:600; margin-bottom:0.75rem">${summaryMessage}</p>
+        <p><strong>${repsCompleted}</strong> of <strong>${assignedReps}</strong> reps completed (${completionPct}%)</p>
         <p>Session time: <strong>${mins}:${secs
           .toString()
           .padStart(2, "0")}</strong></p>
