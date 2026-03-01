@@ -326,13 +326,12 @@
   }
 
   .loading-icon {
-    font-size: 3.5rem;
-    animation: pulse-icon 1.5s ease-in-out infinite;
-  }
-
-  @keyframes pulse-icon {
-    0%, 100% { transform: scale(1); opacity: 1; }
-    50% { transform: scale(1.15); opacity: 0.7; }
+    width: 48px;
+    height: 48px;
+    border: 4px solid var(--gray-200, #e2e8f0);
+    border-top: 4px solid #0891b2;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
   }
 
   .loading-title {
@@ -386,9 +385,9 @@
 </style>
 {% endblock %} {% block content %}
 <div class="page-loading-overlay" id="pageLoadingOverlay">
-  <div class="loading-icon">🤖</div>
-  <div class="loading-title">Preparing Your Session</div>
-  <div class="loading-subtitle" id="loadingStatus">Loading AI models...</div>
+  <div class="loading-icon"></div>
+  <div class="loading-title">Setting Up Your Exercise</div>
+  <div class="loading-subtitle" id="loadingStatus">Loading motion analysis...</div>
   <div class="loading-bar-track">
     <div class="loading-bar-fill" id="loadingBarFill"></div>
   </div>
@@ -660,16 +659,16 @@
 
     // Show loading progress
     bar.style.width = '20%';
-    statusEl.textContent = 'Loading exercise classifier...';
+    statusEl.textContent = 'Loading exercise analysis...';
 
     // Load models
     try {
       await loadModelsInBackground(() => {
         bar.style.width = '80%';
-        statusEl.textContent = 'Warming up pose detection...';
+        statusEl.textContent = 'Preparing pose detection...';
       });
       bar.style.width = '100%';
-      statusEl.textContent = 'Ready!';
+      statusEl.textContent = 'Ready';
     } catch(e) {
       bar.style.width = '100%';
       statusEl.textContent = 'Loaded (some models may retry)';
@@ -1205,6 +1204,14 @@
 
       if (landmarkBuffer.length === sequenceLength && !isProcessing) {
         isProcessing = true;
+
+        // Start timer on first inference (buffer just filled)
+        if (!sessionStartTime) {
+          sessionStartTime = Date.now();
+          timerInterval = setInterval(updateTimer, 1000);
+          updateStatus("Camera started", "ready");
+        }
+
         try {
           const sequence = preprocessSequence(landmarkBuffer);
           const probabilities = await runInference(sequence);
@@ -1221,6 +1228,16 @@
           isProcessing = false;
         }
       } else if (landmarkBuffer.length < sequenceLength) {
+        // Update the chart area with buffering progress
+        const pct = Math.round((landmarkBuffer.length / sequenceLength) * 100);
+        const chartContainer = document.getElementById("probabilityChart");
+        chartContainer.innerHTML = `
+          <div style="text-align:center; padding:1.5rem;">
+            <div class="spinner"></div>
+            <p style="color:var(--gray-500); font-size:0.9rem; margin-top:0.5rem;">
+              Preparing... ${pct}%
+            </p>
+          </div>`;
         updateStatus(
           `Buffering (${landmarkBuffer.length}/${sequenceLength})`,
           "buffering",
@@ -1260,13 +1277,15 @@
     const chartContainer = document.getElementById("probabilityChart");
     chartContainer.innerHTML = "";
 
+    const maxIdx = probabilities.indexOf(Math.max(...probabilities));
+
     probabilities.forEach((prob, idx) => {
       const item = document.createElement("div");
       item.className = "prob-item";
 
-      const isTarget = CONFIG.EXERCISE_CLASSES[idx]
-        .toLowerCase()
-        .includes(CONFIG.TARGET_EXERCISE.toLowerCase().substring(0, 4));
+      const isTarget = CONFIG.EXERCISE_CLASSES[idx].toLowerCase().trim() ===
+        CONFIG.TARGET_EXERCISE.toLowerCase().trim();
+      const isTop = idx === maxIdx;
 
       item.innerHTML = `
             <div class="prob-label">
@@ -1277,7 +1296,7 @@
             </div>
             <div class="prob-bar-container">
                 <div class="prob-bar" style="width: ${prob * 100}%; ${
-                  isTarget
+                  isTop
                     ? "background: linear-gradient(90deg, #22c55e, #4ade80);"
                     : ""
                 }"></div>
@@ -1346,12 +1365,6 @@
 
       camera = new Camera(videoElement, {
         onFrame: async () => {
-          // Start timer on very first frame (camera is actually live)
-          if (!sessionStartTime) {
-            sessionStartTime = Date.now();
-            timerInterval = setInterval(updateTimer, 1000);
-            updateStatus("Camera started", "ready");
-          }
           if (isRunning && modelsLoaded && pose) {
             frameCount++;
             if (frameCount % PROCESS_EVERY_N_FRAMES === 0) {
