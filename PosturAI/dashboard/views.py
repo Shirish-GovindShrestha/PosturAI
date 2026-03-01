@@ -2,9 +2,11 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
+from django.conf import settings
 import json
+import requests
 from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine
 
 User = get_user_model()
@@ -387,3 +389,46 @@ def update_task_exercise_reps(request, task_exercise_id):
         task.save()
 
     return JsonResponse({'ok': True, 'reps_completed': te.reps_completed})
+
+
+@require_POST
+def tts_proxy(request):
+    """Proxy ElevenLabs TTS requests to keep API key server-side"""
+    api_key = settings.ELEVENLABS_API_KEY
+    voice_id = settings.ELEVENLABS_VOICE_ID
+
+    if not api_key:
+        return JsonResponse({'error': 'TTS not configured'}, status=503)
+
+    try:
+        data = json.loads(request.body)
+        text = data.get('text', '').strip()[:500]  # limit length
+        if not text:
+            return JsonResponse({'error': 'No text provided'}, status=400)
+    except (json.JSONDecodeError, ValueError):
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    try:
+        resp = requests.post(
+            f'https://api.elevenlabs.io/v1/text-to-speech/{voice_id}?output_format=mp3_44100_128',
+            headers={
+                'Content-Type': 'application/json',
+                'xi-api-key': api_key,
+            },
+            json={
+                'text': text,
+                'model_id': 'eleven_multilingual_v2',
+                'voice_settings': {
+                    'stability': 0.6,
+                    'similarity_boost': 0.75,
+                },
+            },
+            timeout=10,
+        )
+
+        if resp.status_code != 200:
+            return JsonResponse({'error': f'ElevenLabs error {resp.status_code}'}, status=502)
+
+        return HttpResponse(resp.content, content_type='audio/mpeg')
+    except requests.RequestException as e:
+        return JsonResponse({'error': str(e)}, status=502)

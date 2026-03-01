@@ -55,8 +55,8 @@
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 1rem 1.5rem;
-    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+    padding: 1.5rem 2.5rem;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85) 40%);
     color: white;
     z-index: 10;
   }
@@ -65,24 +65,29 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding-bottom: 2rem;
+    padding-top: 3rem;
   }
 
   .fs-stat {
     text-align: center;
+    min-width: 100px;
   }
 
   .fs-stat-value {
-    font-size: 2rem;
+    font-size: 2.8rem;
     font-weight: 800;
     line-height: 1;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
   }
 
   .fs-stat-label {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    opacity: 0.8;
-    margin-top: 0.15rem;
+    opacity: 0.9;
+    margin-top: 0.3rem;
+    font-weight: 600;
   }
 
   .fullscreen-btn {
@@ -109,18 +114,19 @@
   }
 
   .fs-exit-btn {
-    background: rgba(255,255,255,0.15);
-    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.2);
+    border: 1px solid rgba(255,255,255,0.4);
     color: white;
-    padding: 0.4rem 1rem;
+    padding: 0.5rem 1.25rem;
     border-radius: 8px;
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 600;
     transition: background 0.2s;
   }
 
   .fs-exit-btn:hover {
-    background: rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.35);
   }
 
   #videoElement {
@@ -492,6 +498,13 @@
         />
         <div class="value-display" id="thresholdValue">60%</div>
       </div>
+      <div class="settings-group" style="margin-top: 1rem;">
+        <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+          <input type="checkbox" id="ttsToggle" checked style="width: 18px; height: 18px; cursor: pointer;" />
+          Use AI Voice (ElevenLabs)
+        </label>
+        <p style="font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem;">Unchecked = browser default voice</p>
+      </div>
     </div>
 
     <div class="card">
@@ -601,6 +614,11 @@
   const CLASSIFIER_GRACE_MS = 3000; // allow angle counting for 3s after last classifier match
   let repCooldown = false; // prevent double-counting
 
+  // Per-rep form quality tracking
+  let currentRepFormScore = 1.0; // 1.0 = perfect, 0.0 = terrible
+  let badFormCount = 0; // consecutive bad reps
+  const BAD_FORM_THRESHOLD = 0.4; // below this = rep rejected
+
   // Prediction smoothing
   let predictionHistory = [];
   const SMOOTHING_WINDOW = 15;
@@ -610,15 +628,17 @@
   const FEEDBACK_COOLDOWN = 10000; // ms between feedback messages
   let encouragementShown = { oneThird: false, half: false, twoThirds: false };
 
-  // Voice feedback (TTS)
-  let speechSynth = window.speechSynthesis;
+  // Voice feedback (ElevenLabs TTS via server proxy)
+  const ttsAudioCache = new Map(); // cache generated audio to avoid repeated API calls
+  let currentAudio = null; // currently playing audio
   let lastVoiceTime = 0;
-  const VOICE_COOLDOWN = 4000; // ms between voice messages
+  const VOICE_COOLDOWN = 200; // ms between voice messages
+  let useElevenLabs = true; // toggle state
 
   // Frame throttling & processing guard
   let isProcessing = false;
   let frameCount = 0;
-  const PROCESS_EVERY_N_FRAMES = 1; // process every 2nd frame
+  const PROCESS_EVERY_N_FRAMES = 2; // process every 2nd frame
 
   // DOM elements
   const videoElement = document.getElementById("videoElement");
@@ -920,20 +940,68 @@
   }
 
   /* ── Speak a message using TTS ── */
-  function speakFeedback(message) {
+  async function speakFeedback(message) {
     const now = Date.now();
     if (now - lastVoiceTime < VOICE_COOLDOWN) return;
-    if (!speechSynth) return;
     lastVoiceTime = now;
 
-    speechSynth.cancel(); // stop any ongoing speech
     const cleanMsg = stripEmoji(message);
     if (!cleanMsg) return;
-    const utterance = new SpeechSynthesisUtterance(cleanMsg);
-    utterance.rate = 1.1;
-    utterance.pitch = 1.0;
-    utterance.volume = 1.0;
-    speechSynth.speak(utterance);
+
+    // Stop any currently playing audio
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+    }
+
+    // Use browser TTS if toggle is off
+    if (!useElevenLabs) {
+      browserSpeak(cleanMsg);
+      return;
+    }
+
+    // Check cache first
+    if (ttsAudioCache.has(cleanMsg)) {
+      const audio = ttsAudioCache.get(cleanMsg);
+      audio.currentTime = 0;
+      currentAudio = audio;
+      audio.play().catch(() => {});
+      return;
+    }
+
+    // Call Django proxy (API key stays server-side)
+    try {
+      const resp = await fetch('/api/tts/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCSRFToken(),
+        },
+        body: JSON.stringify({ text: cleanMsg }),
+      });
+
+      if (!resp.ok) throw new Error(`TTS proxy ${resp.status}`);
+
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      ttsAudioCache.set(cleanMsg, audio);
+      currentAudio = audio;
+      audio.play().catch(() => {});
+    } catch (e) {
+      console.warn('ElevenLabs TTS failed, using browser fallback:', e.message);
+      browserSpeak(cleanMsg);
+    }
+  }
+
+  function browserSpeak(text) {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.0;
+    utterance.pitch = 1.05;
+    synth.speak(utterance);
   }
 
   /* ── Form feedback (voice only) ── */
@@ -969,10 +1037,23 @@
   }
 
   /* ── Exercise-specific form checks ── */
+  /* Returns a form score 0-1 for the current frame (also triggers voice warnings) */
   function checkExerciseForm() {
-    if (!currentPoseLandmarks) return;
+    if (!currentPoseLandmarks) return 1.0;
     const lm = currentPoseLandmarks;
     const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
+    let frameScore = 1.0;
+
+    // For exercises that need legs visible, check lower body landmarks
+    const needsLegs = normalizedTarget.includes("squat") || normalizedTarget.includes("jumping") || normalizedTarget.includes("jack");
+    if (needsLegs) {
+      const ankleVis = Math.min(lm[27].visibility || 0, lm[28].visibility || 0);
+      const kneeVis  = Math.min(lm[25].visibility || 0, lm[26].visibility || 0);
+      if (ankleVis < 0.5 || kneeVis < 0.5) {
+        showFormFeedback('Please step back so your whole body is visible', 'warning');
+        return 0.0; // skip further checks if legs aren't visible
+      }
+    }
 
     // Jumping Jack form checks
     if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
@@ -984,6 +1065,7 @@
       if (exercisePhase === 'idle' || exercisePhase === 'down') {
         if (avgArm > 40 && avgArm < 90) {
           showFormFeedback('⬆️ Raise your arms higher!', 'warning');
+          frameScore = Math.min(frameScore, 0.3);
         }
       }
       // Check leg spread using hip-knee-ankle
@@ -991,15 +1073,18 @@
       const rightLeg = computeAngleDeg(lm[24], lm[26], lm[28]);
       if (avgArm > 120 && leftLeg > 170 && rightLeg > 170) {
         showFormFeedback('Spread your legs wider!', 'warning');
+        frameScore = Math.min(frameScore, 0.3);
       }
       // Check if legs aren't moving at all (ankles too close together when arms are up)
       const ankleSpread = Math.abs(lm[27].x - lm[28].x);
       if (avgArm > 120 && ankleSpread < 0.08) {
         showFormFeedback('Move your feet apart when arms go up!', 'warning');
+        frameScore = Math.min(frameScore, 0.3);
       }
       // Check if feet don't come back together when arms are down
       if (avgArm < 60 && ankleSpread > 0.18) {
         showFormFeedback('Bring your feet back together!', 'warning');
+        frameScore = Math.min(frameScore, 0.5);
       }
 
     // Push Up form checks
@@ -1012,6 +1097,7 @@
       if (exercisePhase === 'up' || exercisePhase === 'idle') {
         if (avgElbow > 120 && avgElbow < 155) {
           showFormFeedback('⬇️ Go lower! Bend your elbows more', 'warning');
+          frameScore = Math.min(frameScore, 0.3);
         }
       }
       // Check hip sag (shoulder-hip-ankle alignment)
@@ -1020,6 +1106,7 @@
       const avgHip = (leftHipAngle + rightHipAngle) / 2;
       if (avgHip < 150) {
         showFormFeedback('🔻 Keep your body straight, don\'t sag!', 'warning');
+        frameScore = Math.min(frameScore, 0.2);
       }
 
     // Squat form checks
@@ -1032,6 +1119,7 @@
       if (exercisePhase === 'down') {
         if (avgKnee > 140 && avgKnee < 165) {
           showFormFeedback('Try to squat a bit deeper!', 'warning');
+          frameScore = Math.min(frameScore, 0.3);
         }
       }
       // Check knee cave (knees going inward) by comparing knee X to ankle X
@@ -1042,17 +1130,38 @@
       if (avgKnee < 110) { // only check when deeply squatting
         if (Math.abs(leftKneeX - leftAnkleX) > 0.12 || Math.abs(rightKneeX - rightAnkleX) > 0.12) {
           showFormFeedback('🦵 Keep knees over your toes!', 'warning');
+          frameScore = Math.min(frameScore, 0.3);
         }
       }
     }
+
+    // Track worst form score during current rep
+    if (exercisePhase === 'down' || exercisePhase === 'up') {
+      currentRepFormScore = Math.min(currentRepFormScore, frameScore);
+    }
+
+    return frameScore;
   }
 
-  /* ── Called each time a valid rep is completed ── */
+  /* ── Called each time a rep motion completes ── */
   function onRepCompleted() {
     if (repsRemaining <= 0) return; // already done
     if (repCooldown) return; // prevent double-counting
     repCooldown = true;
     setTimeout(() => { repCooldown = false; }, 800); // 800ms cooldown between reps
+
+    // Check form quality for this rep
+    if (currentRepFormScore < BAD_FORM_THRESHOLD) {
+      badFormCount++;
+      // Don't count the rep — tell user to fix form
+      speakFeedback('That rep didn\'t count. Focus on your form.');
+      currentRepFormScore = 1.0; // reset for next attempt
+      return;
+    }
+
+    // Good enough form — count the rep
+    badFormCount = 0;
+    currentRepFormScore = 1.0; // reset for next rep
 
     repsRemaining--;
     repsCompleted++;
@@ -1130,7 +1239,10 @@
       const avg = (leftAngle + rightAngle) / 2;
 
       if (exercisePhase === "idle" || exercisePhase === "down") {
-        if (avg > 130 && canCount) exercisePhase = "up";   // arms raised
+        if (avg > 130 && canCount) {
+          exercisePhase = "up";
+          currentRepFormScore = 1.0; // reset form tracking for new rep
+        }
       } else if (exercisePhase === "up") {
         if (avg < 70) {                                     // arms back down → 1 rep
           exercisePhase = "down";
@@ -1145,7 +1257,10 @@
       const avg = (leftAngle + rightAngle) / 2;
 
       if (exercisePhase === "idle" || exercisePhase === "up") {
-        if (avg < 100 && canCount) exercisePhase = "down"; // arms bent
+        if (avg < 100 && canCount) {
+          exercisePhase = "down";
+          currentRepFormScore = 1.0; // reset form tracking for new rep
+        }
       } else if (exercisePhase === "down") {
         if (avg > 155) {                                    // arms extended → 1 rep
           exercisePhase = "up";
@@ -1166,7 +1281,10 @@
 
       if (exercisePhase === "idle" || exercisePhase === "up") {
         // Enter squat only when: knees are deeply bent AND hips are bent AND classifier confirms
-        if (avg < 100 && avgHip < 130 && classifierMatch) exercisePhase = "down";
+        if (avg < 100 && avgHip < 130 && classifierMatch) {
+          exercisePhase = "down";
+          currentRepFormScore = 1.0; // reset form tracking for new rep
+        }
       } else if (exercisePhase === "down") {
         if (avg > 155) {                                    // standing back up → 1 rep
           exercisePhase = "up";
@@ -1513,6 +1631,11 @@
     // ESC key exits fullscreen
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') videoContainer.classList.remove('fullscreen');
+    });
+
+    // TTS toggle (ElevenLabs vs browser)
+    document.getElementById('ttsToggle').addEventListener('change', (e) => {
+      useElevenLabs = e.target.checked;
     });
   }
 

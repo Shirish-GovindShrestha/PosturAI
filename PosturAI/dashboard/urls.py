@@ -17,4 +17,5 @@ urlpatterns = [
     path('routines/', views.routine_list, name='routine_list'),
     path('routines/create/', views.create_custom_routine, name='create_custom_routine'),
     path('routines/<str:routine_id>/delete/', views.delete_custom_routine, name='delete_custom_routine'),
+    path('api/tts/', views.tts_proxy, name='tts_proxy'),
 ]
