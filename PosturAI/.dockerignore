@@ -1,0 +1,45 @@
+# Environment variables
+
+.env
+.env\*
+
+# Virtual environments
+
+.venv/
+
+# Version control
+
+.git/
+.gitignore
+
+# Python-generated files
+
+**pycache**/
+_.py[oc]
+_.egg-info
+build/
+dist/
+wheels/
+
+# IDE / Editor
+
+.vscode/
+_.swp
+_.swo
+
+# OS files
+
+Thumbs.db
+.DS_Store
+
+# Database (local dev)
+
+\*.sqlite3
+
+# Misc
+
+.prettierignore
+.python-version
+test.html
+README.md
+uv.lock
