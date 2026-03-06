@@ -13,9 +13,11 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import os
 
-# Load .env file
+# Load .env file (for local development; in Docker, env vars are passed via docker-compose)
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parent.parent / '.env')
+env_path = Path(__file__).resolve().parent.parent / '.env'
+if env_path.exists():
+    load_dotenv(env_path)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent

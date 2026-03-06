@@ -31,16 +31,16 @@ COPY . .
 
 # Create directories for static and media files
 RUN mkdir -p /app/staticfiles /app/media
- 
+
+# Fix Windows line endings and make entrypoint executable
+RUN sed -i 's/\r$//' /app/entrypoint.prod.sh && chmod +x /app/entrypoint.prod.sh
+
 # Set environment variables to optimize Python
 ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1 
- 
-# Expose the application port
-EXPOSE 8000 
+ENV PYTHONUNBUFFERED=1
 
-# Make entry file executable
-RUN chmod +x /app/entrypoint.prod.sh
+# Expose the application port
+EXPOSE 8000
  
 # Start the application using Gunicorn
 CMD ["/app/entrypoint.prod.sh"]
