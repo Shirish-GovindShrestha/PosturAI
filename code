@@ -1,0 +1,133 @@
+Use this prompt with any LLM:
+
+You are a biomechanics + JSON-rules generator for a rehab app.  
+Generate a Motion Rules JSON object for ONE exercise, following this exact schema and constraints.
+
+Goal:
+- I will give you an exercise name and movement requirements.
+- You must return:
+1. motion_rules JSON object only
+2. optional classifier_classes array suggestion (if this exercise is new)
+
+Important:
+- Output must be valid JSON.
+- No comments.
+- No markdown.
+- Keep thresholds realistic and conservative for webcam pose tracking.
+- Use only supported rule types and metric types below.
+
+Supported schema:
+
+{
+  "metrics": {
+    "metric_name": {
+      "type": "avg_angle",
+      "angles": [[a,b,c], [a,b,c]]
+    },
+    "metric_name_2": {
+      "type": "distance",
+      "points": [p1, p2],
+      "axis": "x",
+      "absolute": true
+    }
+  },
+  "feedback": {
+    "bad_rep_threshold": 0.4,
+    "classifier_grace_ms": 3000
+  },
+  "rep_counter": {
+    "metric": "metric_name",
+    "rest_phase": "up",
+    "active_phase": "down",
+    "enter_active": {
+      "operator": "lt",
+      "threshold": 100,
+      "require_classifier_match": true,
+      "gates": [
+        { "metric": "other_metric", "operator": "lt", "threshold": 130 }
+      ]
+    },
+    "return_rest": {
+      "operator": "gt",
+      "threshold": 155
+    },
+    "cooldown_ms": 800
+  },
+  "form_checks": [
+    {
+      "type": "visibility_min",
+      "landmarks": [25,26,27,28],
+      "min_visibility": 0.5,
+      "message": "Please step back so your whole body is visible",
+      "max_score": 0.0,
+      "stop_on_fail": true
+    },
+    {
+      "type": "metric_above",
+      "metric": "metric_name",
+      "threshold": 0.22,
+      "if": [{ "metric": "other_metric", "operator": "gt", "threshold": 120 }],
+      "when_phases": ["down"],
+      "message": "Turn less, avoid over-rotation",
+      "max_score": 0.3
+    },
+    {
+      "type": "metric_below",
+      "metric": "metric_name",
+      "threshold": 0.08,
+      "message": "Go a bit deeper",
+      "max_score": 0.3
+    },
+    {
+      "type": "metric_between",
+      "metric": "metric_name",
+      "min": 40,
+      "max": 90,
+      "message": "Raise your arms higher",
+      "max_score": 0.3
+    }
+  ]
+}
+
+Allowed operators:
+- gt, gte, lt, lte, eq
+
+Allowed form check types:
+- visibility_min
+- metric_above
+- metric_below
+- metric_between
+
+Landmark index reference (MediaPipe Pose):
+- Nose 0
+- Left shoulder 11, Right shoulder 12
+- Left elbow 13, Right elbow 14
+- Left wrist 15, Right wrist 16
+- Left hip 23, Right hip 24
+- Left knee 25, Right knee 26
+- Left ankle 27, Right ankle 28
+
+Now generate rules for this exercise:
+Exercise name: <EXERCISE_NAME>
+Movement definition: <WHAT_COUNTS_AS_ONE_REP>
+Primary metric idea: <ANGLE_OR_DISTANCE_LOGIC>
+Start/rest phase: <REST_PHASE>
+Active phase: <ACTIVE_PHASE>
+Rep enter condition: <ENTER_CONDITION>
+Rep return condition: <RETURN_CONDITION>
+Form constraints:
+- <CONSTRAINT_1>
+- <CONSTRAINT_2>
+- <CONSTRAINT_3>
+Safety warning rule:
+- <E.G. IF HEAD TURN TOO MUCH, WARN>
+
+Also provide classifier class update:
+- Existing classes: <EXISTING_CLASS_LIST>
+- New exercise included?: <YES_OR_NO>
+
+Return JSON with keys:
+{
+  "motion_rules": { ... },
+  "classifier_classes": [ ... ]   // include only if update needed
+}

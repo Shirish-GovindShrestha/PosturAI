@@ -1,4 +1,5 @@
 import os
+import json
 
 from django import forms
 
@@ -101,6 +102,12 @@ class ExerciseAdminForm(forms.ModelForm):
         label='Required pose landmarks',
         help_text='Comma-separated list, e.g. LEFT_HIP, RIGHT_HIP, LEFT_KNEE',
     )
+    motion_rules_json = forms.CharField(
+        required=False,
+        label='Motion rules JSON',
+        widget=forms.Textarea(attrs={'rows': 16}),
+        help_text='JSON that controls rep counting and form feedback in the exercise runtime.',
+    )
 
     class Meta:
         model = Exercise
@@ -118,14 +125,29 @@ class ExerciseAdminForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             self.fields['target_muscle_groups_text'].initial = ', '.join(self.instance.target_muscle_groups or [])
             self.fields['required_pose_landmarks_text'].initial = ', '.join(self.instance.required_pose_landmarks or [])
+            self.fields['motion_rules_json'].initial = json.dumps(self.instance.motion_rules or {}, indent=2)
+
+    def clean_motion_rules_json(self):
+        raw = (self.cleaned_data.get('motion_rules_json') or '').strip()
+        if not raw:
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise forms.ValidationError(f'Invalid JSON: {exc.msg}') from exc
+        if not isinstance(parsed, dict):
+            raise forms.ValidationError('Motion rules JSON must be an object.')
+        return parsed
 
     def save(self, commit=True):
         instance = super().save(commit=False)
         muscles_raw = self.cleaned_data.get('target_muscle_groups_text', '')
         landmarks_raw = self.cleaned_data.get('required_pose_landmarks_text', '')
+        motion_rules = self.cleaned_data.get('motion_rules_json', {})
 
         instance.target_muscle_groups = [m.strip() for m in muscles_raw.split(',') if m.strip()]
         instance.required_pose_landmarks = [l.strip() for l in landmarks_raw.split(',') if l.strip()]
+        instance.motion_rules = motion_rules
 
         if commit:
             instance.save()

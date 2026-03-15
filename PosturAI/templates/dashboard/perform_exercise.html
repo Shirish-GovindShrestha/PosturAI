@@ -606,12 +606,17 @@
   </div>
 </div>
 {% endblock %} {% block extra_js %}
+{{ classifier_classes|json_script:"classifier-classes-data" }}
+{{ exercise_motion_rules|json_script:"exercise-motion-rules-data" }}
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/ort.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1640029074/camera_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1620248257/drawing_utils.js"></script>
 
 <script>
+  const CLASSIFIER_CLASSES = JSON.parse(document.getElementById("classifier-classes-data").textContent || "[]");
+  const EXERCISE_RULES = JSON.parse(document.getElementById("exercise-motion-rules-data").textContent || "{}");
+
   // Configuration
   const CONFIG = {
     MODEL_PATH: "{{ classifier_model_url|escapejs }}",
@@ -644,7 +649,7 @@
       [11, 23, 12],
     ],
 
-    EXERCISE_CLASSES: ["idle", "Jumping Jack", "Push Up", "Squat"],
+    EXERCISE_CLASSES: CLASSIFIER_CLASSES.length ? CLASSIFIER_CLASSES : ["idle"],
   };
 
   // State variables
@@ -687,7 +692,6 @@
   // Per-rep form quality tracking
   let currentRepFormScore = 1.0; // 1.0 = perfect, 0.0 = terrible
   let badFormCount = 0; // consecutive bad reps
-  const BAD_FORM_THRESHOLD = 0.4; // below this = rep rejected
 
   // Prediction smoothing
   let predictionHistory = [];
@@ -714,6 +718,24 @@
   const videoElement = document.getElementById("videoElement");
   const startBtn = document.getElementById("startBtn");
   const stopBtn = document.getElementById("stopBtn");
+
+  function getRepCounterConfig() {
+    return EXERCISE_RULES.rep_counter || {};
+  }
+
+  function getFeedbackConfig() {
+    return EXERCISE_RULES.feedback || {};
+  }
+
+  function getBadRepThreshold() {
+    const value = Number(getFeedbackConfig().bad_rep_threshold);
+    return Number.isFinite(value) ? value : 0.4;
+  }
+
+  function getRepCooldownMs() {
+    const value = Number(getRepCounterConfig().cooldown_ms);
+    return Number.isFinite(value) && value > 0 ? value : 800;
+  }
 
   function getSmoothedPrediction(probabilities) {
     const maxIndex = probabilities.indexOf(Math.max(...probabilities));
@@ -1106,102 +1128,117 @@
     speakFeedback(text);
   }
 
+  function evaluateOperator(value, operator, threshold) {
+    if (!Number.isFinite(value) || !Number.isFinite(Number(threshold))) return false;
+    const t = Number(threshold);
+    if (operator === 'gt') return value > t;
+    if (operator === 'gte') return value >= t;
+    if (operator === 'lt') return value < t;
+    if (operator === 'lte') return value <= t;
+    if (operator === 'eq') return value === t;
+    return false;
+  }
+
+  function getAxisDistance(lm, p1, p2, axis = 'x', absolute = true) {
+    if (!lm[p1] || !lm[p2]) return null;
+    const d = (lm[p1][axis] || 0) - (lm[p2][axis] || 0);
+    return absolute ? Math.abs(d) : d;
+  }
+
+  function resolveMetricValue(metricName) {
+    if (!currentPoseLandmarks || !EXERCISE_RULES.metrics) return null;
+    const metric = EXERCISE_RULES.metrics[metricName];
+    if (!metric || !metric.type) return null;
+    const lm = currentPoseLandmarks;
+
+    if (metric.type === 'avg_angle') {
+      const angles = Array.isArray(metric.angles) ? metric.angles : [];
+      if (!angles.length) return null;
+      const values = angles
+        .filter((pts) => Array.isArray(pts) && pts.length === 3)
+        .map((pts) => computeAngleDeg(lm[pts[0]], lm[pts[1]], lm[pts[2]]))
+        .filter((v) => Number.isFinite(v));
+      if (!values.length) return null;
+      return values.reduce((a, b) => a + b, 0) / values.length;
+    }
+
+    if (metric.type === 'distance') {
+      const points = Array.isArray(metric.points) ? metric.points : [];
+      if (points.length !== 2) return null;
+      return getAxisDistance(lm, points[0], points[1], metric.axis || 'x', metric.absolute !== false);
+    }
+
+    return null;
+  }
+
+  function prerequisitesPass(check) {
+    const prerequisites = Array.isArray(check.if) ? check.if : [];
+    if (!prerequisites.length) return true;
+
+    for (const rule of prerequisites) {
+      if (!rule.metric || !rule.operator) return false;
+      const value = resolveMetricValue(rule.metric);
+      if (!evaluateOperator(value, rule.operator, rule.threshold)) return false;
+    }
+    return true;
+  }
+
+  function evaluateFormCheck(check) {
+    if (!check || !check.type) return { failed: false };
+
+    if (check.type === 'visibility_min') {
+      const lm = currentPoseLandmarks;
+      const landmarks = Array.isArray(check.landmarks) ? check.landmarks : [];
+      if (!landmarks.length) return { failed: false };
+      const minVis = Number(check.min_visibility ?? 0.5);
+      const visibilities = landmarks
+        .filter((idx) => lm[idx])
+        .map((idx) => Number(lm[idx].visibility || 0));
+      if (!visibilities.length) return { failed: false };
+      return { failed: Math.min(...visibilities) < minVis };
+    }
+
+    const metricValue = resolveMetricValue(check.metric);
+    if (!Number.isFinite(metricValue)) return { failed: false };
+
+    if (check.type === 'metric_above') {
+      return { failed: evaluateOperator(metricValue, 'gt', check.threshold) };
+    }
+    if (check.type === 'metric_below') {
+      return { failed: evaluateOperator(metricValue, 'lt', check.threshold) };
+    }
+    if (check.type === 'metric_between') {
+      const min = Number(check.min);
+      const max = Number(check.max);
+      if (!Number.isFinite(min) || !Number.isFinite(max)) return { failed: false };
+      return { failed: metricValue > min && metricValue < max };
+    }
+
+    return { failed: false };
+  }
+
   /* ── Exercise-specific form checks ── */
   /* Returns a form score 0-1 for the current frame (also triggers voice warnings) */
   function checkExerciseForm() {
     if (!currentPoseLandmarks) return 1.0;
-    const lm = currentPoseLandmarks;
-    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
     let frameScore = 1.0;
 
-    // For exercises that need legs visible, check lower body landmarks
-    const needsLegs = normalizedTarget.includes("squat") || normalizedTarget.includes("jumping") || normalizedTarget.includes("jack");
-    if (needsLegs) {
-      const ankleVis = Math.min(lm[27].visibility || 0, lm[28].visibility || 0);
-      const kneeVis  = Math.min(lm[25].visibility || 0, lm[26].visibility || 0);
-      if (ankleVis < 0.5 || kneeVis < 0.5) {
-        showFormFeedback('Please step back so your whole body is visible', 'warning');
-        return 0.0; // skip further checks if legs aren't visible
-      }
-    }
+    const checks = Array.isArray(EXERCISE_RULES.form_checks) ? EXERCISE_RULES.form_checks : [];
+    for (const check of checks) {
+      const phases = Array.isArray(check.when_phases) ? check.when_phases : [];
+      if (phases.length && !phases.includes(exercisePhase)) continue;
+      if (!prerequisitesPass(check)) continue;
 
-    // Jumping Jack form checks
-    if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
-      const leftArmAngle  = computeAngleDeg(lm[23], lm[11], lm[13]);
-      const rightArmAngle = computeAngleDeg(lm[24], lm[12], lm[14]);
-      const avgArm = (leftArmAngle + rightArmAngle) / 2;
+      const result = evaluateFormCheck(check);
+      if (!result.failed) continue;
 
-      // Check if arms are barely moving
-      if (exercisePhase === 'idle' || exercisePhase === 'down') {
-        if (avgArm > 40 && avgArm < 90) {
-          showFormFeedback('⬆️ Raise your arms higher!', 'warning');
-          frameScore = Math.min(frameScore, 0.3);
-        }
+      if (check.message) {
+        showFormFeedback(check.message, 'warning');
       }
-      // Check leg spread using hip-knee-ankle
-      const leftLeg = computeAngleDeg(lm[23], lm[25], lm[27]);
-      const rightLeg = computeAngleDeg(lm[24], lm[26], lm[28]);
-      if (avgArm > 120 && leftLeg > 170 && rightLeg > 170) {
-        showFormFeedback('Spread your legs wider!', 'warning');
-        frameScore = Math.min(frameScore, 0.3);
-      }
-      // Check if legs aren't moving at all (ankles too close together when arms are up)
-      const ankleSpread = Math.abs(lm[27].x - lm[28].x);
-      if (avgArm > 120 && ankleSpread < 0.08) {
-        showFormFeedback('Move your feet apart when arms go up!', 'warning');
-        frameScore = Math.min(frameScore, 0.3);
-      }
-      // Check if feet don't come back together when arms are down
-      if (avgArm < 60 && ankleSpread > 0.18) {
-        showFormFeedback('Bring your feet back together!', 'warning');
-        frameScore = Math.min(frameScore, 0.5);
-      }
+      frameScore = Math.min(frameScore, Number(check.max_score ?? 0.3));
 
-    // Push Up form checks
-    } else if (normalizedTarget.includes("push")) {
-      const leftElbow  = computeAngleDeg(lm[11], lm[13], lm[15]);
-      const rightElbow = computeAngleDeg(lm[12], lm[14], lm[16]);
-      const avgElbow = (leftElbow + rightElbow) / 2;
-
-      // Check if not going low enough
-      if (exercisePhase === 'up' || exercisePhase === 'idle') {
-        if (avgElbow > 120 && avgElbow < 155) {
-          showFormFeedback('⬇️ Go lower! Bend your elbows more', 'warning');
-          frameScore = Math.min(frameScore, 0.3);
-        }
-      }
-      // Check hip sag (shoulder-hip-ankle alignment)
-      const leftHipAngle = computeAngleDeg(lm[11], lm[23], lm[27]);
-      const rightHipAngle = computeAngleDeg(lm[12], lm[24], lm[28]);
-      const avgHip = (leftHipAngle + rightHipAngle) / 2;
-      if (avgHip < 150) {
-        showFormFeedback('🔻 Keep your body straight, don\'t sag!', 'warning');
-        frameScore = Math.min(frameScore, 0.2);
-      }
-
-    // Squat form checks
-    } else if (normalizedTarget.includes("squat")) {
-      const leftKnee  = computeAngleDeg(lm[23], lm[25], lm[27]);
-      const rightKnee = computeAngleDeg(lm[24], lm[26], lm[28]);
-      const avgKnee = (leftKnee + rightKnee) / 2;
-
-      // Check if not squatting deep enough (only during active squat descent)
-      if (exercisePhase === 'down') {
-        if (avgKnee > 140 && avgKnee < 165) {
-          showFormFeedback('Try to squat a bit deeper!', 'warning');
-          frameScore = Math.min(frameScore, 0.3);
-        }
-      }
-      // Check knee cave (knees going inward) by comparing knee X to ankle X
-      const leftKneeX = lm[25].x;
-      const leftAnkleX = lm[27].x;
-      const rightKneeX = lm[26].x;
-      const rightAnkleX = lm[28].x;
-      if (avgKnee < 110) { // only check when deeply squatting
-        if (Math.abs(leftKneeX - leftAnkleX) > 0.12 || Math.abs(rightKneeX - rightAnkleX) > 0.12) {
-          showFormFeedback('🦵 Keep knees over your toes!', 'warning');
-          frameScore = Math.min(frameScore, 0.3);
-        }
+      if (check.stop_on_fail) {
+        break;
       }
     }
 
@@ -1218,10 +1255,10 @@
     if (repsRemaining <= 0) return; // already done
     if (repCooldown) return; // prevent double-counting
     repCooldown = true;
-    setTimeout(() => { repCooldown = false; }, 800); // 800ms cooldown between reps
+    setTimeout(() => { repCooldown = false; }, getRepCooldownMs());
 
     // Check form quality for this rep
-    if (currentRepFormScore < BAD_FORM_THRESHOLD) {
+    if (currentRepFormScore < getBadRepThreshold()) {
       badFormCount++;
       // Don't count the rep — tell user to fix form
       speakFeedback('That rep didn\'t count. Focus on your form.');
@@ -1290,90 +1327,64 @@
      if the classifier prediction temporarily drifts (due to smoothing lag). */
   function countReps(predictedClass, confidence) {
     if (!currentPoseLandmarks) return;
-
-    const normalizedTarget = CONFIG.TARGET_EXERCISE.toLowerCase().replace(/\s+/g, "");
-    const lm = currentPoseLandmarks;
+    const repCounter = getRepCounterConfig();
+    const feedbackConfig = getFeedbackConfig();
 
     // Update classifier match timestamp
     const classifierMatch = isClassifierMatchingTarget(predictedClass, confidence);
     if (classifierMatch) lastClassifierMatchTime = Date.now();
 
     // Allow counting if classifier matched recently (grace period)
-    const withinGrace = (Date.now() - lastClassifierMatchTime) < CLASSIFIER_GRACE_MS;
+    const graceMsRaw = Number(feedbackConfig.classifier_grace_ms);
+    const graceMs = Number.isFinite(graceMsRaw) && graceMsRaw > 0 ? graceMsRaw : CLASSIFIER_GRACE_MS;
+    const withinGrace = (Date.now() - lastClassifierMatchTime) < graceMs;
     const canCount = classifierMatch || withinGrace;
 
-    // ── Jumping Jack: shoulder abduction (hip→shoulder→elbow) ──
-    if (normalizedTarget.includes("jumping") || normalizedTarget.includes("jack")) {
-      const leftAngle  = computeAngleDeg(lm[23], lm[11], lm[13]);
-      const rightAngle = computeAngleDeg(lm[24], lm[12], lm[14]);
-      const avg = (leftAngle + rightAngle) / 2;
+    const metricName = repCounter.metric;
+    const activePhase = repCounter.active_phase || 'down';
+    const restPhase = repCounter.rest_phase || 'up';
+    const enterActive = repCounter.enter_active || {};
+    const returnRest = repCounter.return_rest || {};
 
-      if (exercisePhase === "idle" || exercisePhase === "down") {
-        if (avg > 130 && canCount) {
-          exercisePhase = "up";
-          currentRepFormScore = 1.0; // reset form tracking for new rep
-        }
-      } else if (exercisePhase === "up") {
-        if (avg < 70) {                                     // arms back down → 1 rep
-          exercisePhase = "down";
-          onRepCompleted();
-        }
-      }
-
-    // ── Push Up: elbow angle (shoulder→elbow→wrist) ──
-    } else if (normalizedTarget.includes("push")) {
-      const leftAngle  = computeAngleDeg(lm[11], lm[13], lm[15]);
-      const rightAngle = computeAngleDeg(lm[12], lm[14], lm[16]);
-      const avg = (leftAngle + rightAngle) / 2;
-
-      if (exercisePhase === "idle" || exercisePhase === "up") {
-        if (avg < 100 && canCount) {
-          exercisePhase = "down";
-          currentRepFormScore = 1.0; // reset form tracking for new rep
-        }
-      } else if (exercisePhase === "down") {
-        if (avg > 155) {                                    // arms extended → 1 rep
-          exercisePhase = "up";
-          onRepCompleted();
-        }
-      }
-
-    // ── Squat: knee angle (hip→knee→ankle) + hip angle to avoid false reps from walking ──
-    } else if (normalizedTarget.includes("squat")) {
-      const leftAngle  = computeAngleDeg(lm[23], lm[25], lm[27]);
-      const rightAngle = computeAngleDeg(lm[24], lm[26], lm[28]);
-      const avg = (leftAngle + rightAngle) / 2;
-
-      // Hip angle (shoulder→hip→knee) — squats bend hips significantly, walking does not
-      const leftHip  = computeAngleDeg(lm[11], lm[23], lm[25]);
-      const rightHip = computeAngleDeg(lm[12], lm[24], lm[26]);
-      const avgHip = (leftHip + rightHip) / 2;
-
-      if (exercisePhase === "idle" || exercisePhase === "up") {
-        // Enter squat only when: knees are deeply bent AND hips are bent AND classifier confirms
-        if (avg < 100 && avgHip < 130 && classifierMatch) {
-          exercisePhase = "down";
-          currentRepFormScore = 1.0; // reset form tracking for new rep
-        }
-      } else if (exercisePhase === "down") {
-        if (avg > 155) {                                    // standing back up → 1 rep
-          exercisePhase = "up";
-          onRepCompleted();
-        }
-      }
-
-    // ── Fallback: classifier state toggle ──
-    } else {
-      if (confidence >= confidenceThreshold) {
-        if (classifierMatch && !inExercise && lastState === "idle") {
-          inExercise = true;
-        } else if (!classifierMatch && predictedClass === "idle" && inExercise) {
-          onRepCompleted();
-          inExercise = false;
-        }
-      }
-      lastState = classifierMatch ? "exercise" : "idle";
+    if (exercisePhase === 'idle') {
+      exercisePhase = restPhase;
     }
+
+    const metricValue = resolveMetricValue(metricName);
+    if (Number.isFinite(metricValue) && enterActive.operator && returnRest.operator) {
+      const gateRules = Array.isArray(enterActive.gates) ? enterActive.gates : [];
+      const gatesPass = gateRules.every((gate) => {
+        const gateValue = resolveMetricValue(gate.metric);
+        return evaluateOperator(gateValue, gate.operator, gate.threshold);
+      });
+
+      const requireClassifier = !!enterActive.require_classifier_match;
+      const classifierGate = requireClassifier ? classifierMatch : canCount;
+
+      if ((exercisePhase === 'idle' || exercisePhase === restPhase) && classifierGate && gatesPass) {
+        if (evaluateOperator(metricValue, enterActive.operator, enterActive.threshold)) {
+          exercisePhase = activePhase;
+          currentRepFormScore = 1.0;
+        }
+      } else if (exercisePhase === activePhase) {
+        if (evaluateOperator(metricValue, returnRest.operator, returnRest.threshold)) {
+          exercisePhase = restPhase;
+          onRepCompleted();
+        }
+      }
+      return;
+    }
+
+    // Fallback: classifier state toggle when no metric-based rep rules are configured.
+    if (confidence >= confidenceThreshold) {
+      if (classifierMatch && !inExercise && lastState === 'idle') {
+        inExercise = true;
+      } else if (!classifierMatch && predictedClass === 'idle' && inExercise) {
+        onRepCompleted();
+        inExercise = false;
+      }
+    }
+    lastState = classifierMatch ? 'exercise' : 'idle';
   }
 
   async function onPoseResults(results) {

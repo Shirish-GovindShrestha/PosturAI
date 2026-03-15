@@ -69,6 +69,26 @@ def _get_classifier_model_url():
     return f"{settings.STATIC_URL}models/exercise_classifier.onnx", 'built-in'
 
 
+def _safe_parse_json(value, fallback):
+    if not value:
+        return fallback
+    try:
+        parsed = json.loads(value)
+        return parsed
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return fallback
+
+
+def _get_classifier_classes():
+    cfg = SystemConfig.objects.filter(key='classifier_classes').first()
+    classes = _safe_parse_json(cfg.value if cfg else None, None)
+    if isinstance(classes, list) and all(isinstance(item, str) and item.strip() for item in classes):
+        return classes
+
+    exercise_names = list(Exercise.objects.order_by('name').values_list('name', flat=True))
+    return ['idle'] + exercise_names
+
+
 def _record_active_model_setting(version_label, updated_by):
     config, _ = SystemConfig.objects.get_or_create(key='active_classifier_model')
     config.value = version_label
@@ -804,10 +824,12 @@ def exercises(request):
     """View all exercises"""
     exercises = Exercise.objects.all()
     model_url, model_version = _get_classifier_model_url()
+    classifier_classes = _get_classifier_classes()
     context = {
         'exercises': exercises,
         'classifier_model_url': model_url,
         'classifier_model_version': model_version,
+        'classifier_classes': classifier_classes,
     }
     return render(request, 'dashboard/exercises.html', context)
 
@@ -869,6 +891,7 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
             assigned_reps = task_exercise.assigned_reps
 
     model_url, model_version = _get_classifier_model_url()
+    classifier_classes = _get_classifier_classes()
 
     context = {
         'exercise': exercise,
@@ -884,6 +907,8 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
         'try_again_url': try_again_url,
         'classifier_model_url': model_url,
         'classifier_model_version': model_version,
+        'classifier_classes': classifier_classes,
+        'exercise_motion_rules': exercise.motion_rules or {},
     }
     return render(request, 'dashboard/perform_exercise.html', context)
 

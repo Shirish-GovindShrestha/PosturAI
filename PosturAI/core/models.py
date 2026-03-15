@@ -140,6 +140,7 @@ class Exercise(models.Model):
     difficulty_level = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES, default='beginner')
     target_muscle_groups = models.JSONField(default=list, blank=True)
     required_pose_landmarks = models.JSONField(default=list, blank=True)
+    motion_rules = models.JSONField(default=dict, blank=True)
     
     class Meta:
         db_table = 'exercise'
