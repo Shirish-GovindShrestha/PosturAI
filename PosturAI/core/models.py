@@ -1,3 +1,5 @@
+import os
+from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 import uuid
@@ -246,6 +248,55 @@ class CustomRoutineExercise(models.Model):
 
     def __str__(self):
         return f"{self.routine.name} - {self.sort_order}. {self.exercise.name} ({self.assigned_reps} reps)"
+
+
+def report_upload_path(instance, filename):
+    extension = os.path.splitext(filename)[1].lower()
+    return f"reports/{instance.patient.patient_id_id}/{instance.report_id}{extension}"
+
+
+class Report(models.Model):
+    """Medical reports shared between a patient and their assigned therapist"""
+    report_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name='reports'
+    )
+    doctor = models.ForeignKey(
+        Therapist,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='shared_reports'
+    )
+    report_file = models.FileField(
+        upload_to=report_upload_path,
+        validators=[FileExtensionValidator(allowed_extensions=['pdf', 'jpg', 'jpeg', 'png'])]
+    )
+    original_filename = models.CharField(max_length=255)
+    file_type = models.CharField(max_length=100)
+    description = models.TextField(blank=True, null=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'report'
+        ordering = ['-uploaded_at']
+
+    def __str__(self):
+        return f"Report {self.original_filename} - {self.patient.patient_id.name}"
+
+    @property
+    def file_path(self):
+        return self.report_file.name
+
+    @property
+    def is_pdf(self):
+        return self.file_type == 'application/pdf'
+
+    @property
+    def is_image(self):
+        return self.file_type in {'image/jpeg', 'image/jpg', 'image/png'}
 
 
 class TherapistFeedback(models.Model):

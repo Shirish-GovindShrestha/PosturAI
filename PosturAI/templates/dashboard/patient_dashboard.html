@@ -161,6 +161,81 @@
   <!-- Right Column -->
   <div class="dash-col-right">
 
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Medical Reports</h2>
+      </div>
+
+      {% if therapist %}
+      <form method="post" action="{% url 'upload_report' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="report_file">Upload report</label>
+          <input type="file" id="report_file" name="report_file" accept=".pdf,image/jpeg,image/png,.jpg,.jpeg,.png" required />
+          <p style="margin-top: 0.35rem; color: var(--gray-500); font-size: 0.85rem;">
+            Accepted formats: PDF, JPG, JPEG, PNG. Maximum size: 10 MB.
+          </p>
+        </div>
+        <div class="form-group">
+          <label for="report_description">Description</label>
+          <textarea id="report_description" name="description" rows="3" placeholder="Optional notes for your therapist..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Upload Report</button>
+      </form>
+      {% else %}
+      <div class="empty-state" style="padding: 1.5rem 1rem;">
+        <div class="empty-state-icon">🩺</div>
+        <h3>Therapist required</h3>
+        <p>Report sharing will be available once a therapist is assigned to you.</p>
+      </div>
+      {% endif %}
+
+      <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--gray-100);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+          <h3 style="margin: 0; font-size: 1rem;">Recent uploads</h3>
+          <span class="badge badge-exercise">{{ reports_count }}</span>
+        </div>
+        {% if reports %}
+        <div class="activity-list">
+          {% for report in reports %}
+          <div class="activity-item" style="align-items: flex-start;">
+            <div class="activity-dot completed"></div>
+            <div class="activity-content" style="width: 100%;">
+              <span class="activity-title">{{ report.original_filename }}</span>
+              <span class="activity-meta">
+                {{ report.uploaded_at|date:"M d, Y • H:i" }}
+                {% if report.doctor %}&middot; Shared with {{ report.doctor.therapist_id.name }}{% endif %}
+              </span>
+              {% if report.description %}
+              <p style="margin: 0.4rem 0 0.6rem; color: var(--gray-600);">{{ report.description }}</p>
+              {% endif %}
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <a href="{% url 'preview_report' report.report_id %}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Preview</a>
+                <a href="{% url 'download_report' report.report_id %}" class="btn btn-primary btn-sm">Download</a>
+                <form method="post" action="{% url 'delete_report' report.report_id %}" style="margin: 0;" onsubmit="return confirm('Delete this report permanently?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">Delete</button>
+                </form>
+              </div>
+              <details style="margin-top: 0.6rem;">
+                <summary style="cursor: pointer; color: var(--primary-600); font-weight: 600;">Replace report</summary>
+                <form method="post" action="{% url 'replace_report' report.report_id %}" enctype="multipart/form-data" style="margin-top: 0.75rem; display: grid; gap: 0.5rem;">
+                  {% csrf_token %}
+                  <input type="file" name="report_file" accept=".pdf,image/jpeg,image/png,.jpg,.jpeg,.png" required />
+                  <textarea name="description" rows="2" placeholder="Optional updated notes...">{{ report.description }}</textarea>
+                  <button type="submit" class="btn btn-secondary btn-sm" style="width: fit-content;">Upload Replacement</button>
+                </form>
+              </details>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="margin: 0; color: var(--gray-500);">No reports uploaded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
     <!-- Quick Actions -->
     <div class="dash-card">
       <div class="dash-card-header">

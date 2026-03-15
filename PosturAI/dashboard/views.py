@@ -1,16 +1,74 @@
+import mimetypes
+import os
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
 from django.contrib import messages
-from django.http import JsonResponse, HttpResponse
+from django.http import FileResponse, Http404, JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.conf import settings
 from django.urls import reverse
+from django.db.models import Count, Q
 import json
 import requests
-from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine, CustomRoutineExercise
+from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine, CustomRoutineExercise, Report
+from .forms import ReportUploadForm
 
 User = get_user_model()
+
+DEMO_THERAPIST_EMAIL = 'demo.therapist@posturai.com'
+DEMO_PATIENT_EMAIL = 'demo.patient@posturai.com'
+
+
+def _get_or_create_patient(user):
+    patient, _ = Patient.objects.get_or_create(patient_id=user)
+    return patient
+
+
+def _is_demo_therapist(therapist):
+    return therapist.therapist_id.email == DEMO_THERAPIST_EMAIL
+
+
+def _get_assigned_patient_for_therapist(user, patient_id):
+    therapist = get_object_or_404(Therapist, therapist_id=user)
+    patient = get_object_or_404(
+        Patient.objects.select_related('patient_id', 'therapist_id__therapist_id'),
+        patient_id=patient_id,
+    )
+    if patient.therapist_id != therapist:
+        raise Http404('Patient not found')
+    if _is_demo_therapist(therapist) and patient.patient_id.email != DEMO_PATIENT_EMAIL:
+        raise Http404('Patient not found')
+    return therapist, patient
+
+
+def _get_accessible_report(user, report_id):
+    report = get_object_or_404(
+        Report.objects.select_related('patient__patient_id', 'patient__therapist_id__therapist_id', 'doctor__therapist_id'),
+        report_id=report_id,
+    )
+
+    if user.user_type == 'patient':
+        if report.patient.patient_id_id != user.user_id:
+            raise Http404('Report not found')
+        return report
+
+    if user.user_type == 'therapist':
+        therapist = get_object_or_404(Therapist, therapist_id=user)
+        if report.doctor_id != therapist.pk or report.patient.therapist_id_id != therapist.pk:
+            raise Http404('Report not found')
+        return report
+
+    raise Http404('Report not found')
+
+
+def _get_owned_patient_report(user, report_id):
+    if user.user_type != 'patient':
+        raise Http404('Report not found')
+
+    patient = _get_or_create_patient(user)
+    return get_object_or_404(Report, report_id=report_id, patient=patient)
 
 
 def index(request):
@@ -49,6 +107,8 @@ def therapist_dashboard(request):
     try:
         therapist = Therapist.objects.get(therapist_id=user)
         patients = Patient.objects.filter(therapist_id=therapist)
+        if _is_demo_therapist(therapist):
+            patients = patients.filter(patient_id__email=DEMO_PATIENT_EMAIL)
         patient_count = patients.count()
         
         # Get all tasks for this therapist's patients
@@ -92,7 +152,7 @@ def patient_dashboard(request):
     user = request.user
     
     try:
-        patient = Patient.objects.get(patient_id=user)
+        patient = Patient.objects.select_related('therapist_id__therapist_id').get(patient_id=user)
         therapist = patient.therapist_id
         
         # Get patient's tasks
@@ -102,6 +162,9 @@ def patient_dashboard(request):
         in_progress_tasks = tasks.filter(status='in_progress').count()
         completed_tasks = tasks.filter(status='completed').count()
         recent_tasks = tasks[:5]
+        patient_reports = Report.objects.filter(patient=patient).select_related('doctor__therapist_id')
+        reports = patient_reports[:5]
+        reports_count = patient_reports.count()
         
     except Patient.DoesNotExist:
         # Create patient profile if it doesn't exist
@@ -113,6 +176,8 @@ def patient_dashboard(request):
         in_progress_tasks = 0
         completed_tasks = 0
         recent_tasks = []
+        reports = []
+        reports_count = 0
     
     context = {
         'user': user,
@@ -124,8 +189,86 @@ def patient_dashboard(request):
         'in_progress_tasks': in_progress_tasks,
         'completed_tasks': completed_tasks,
         'recent_tasks': recent_tasks,
+        'reports': reports,
+        'reports_count': reports_count,
+        'report_upload_form': ReportUploadForm(),
     }
     return render(request, 'dashboard/patient_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def upload_report(request):
+    """Upload a medical report for the logged-in patient"""
+    if request.user.user_type != 'patient':
+        return redirect('dashboard')
+
+    patient = _get_or_create_patient(request.user)
+    if not patient.therapist_id:
+        messages.error(request, 'You need an assigned therapist before sharing reports.')
+        return redirect('dashboard')
+
+    form = ReportUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        for error_list in form.errors.values():
+            for error in error_list:
+                messages.error(request, error)
+        return redirect('dashboard')
+
+    uploaded_file = form.cleaned_data['report_file']
+    report = form.save(commit=False)
+    report.patient = patient
+    report.doctor = patient.therapist_id
+    report.original_filename = os.path.basename(uploaded_file.name)
+    report.file_type = (uploaded_file.content_type or mimetypes.guess_type(uploaded_file.name)[0] or 'application/octet-stream').lower()
+    report.save()
+
+    messages.success(request, 'Report uploaded successfully.')
+    return redirect('dashboard')
+
+
+@login_required
+@require_POST
+def delete_report(request, report_id):
+    """Delete a report owned by the logged-in patient"""
+    report = _get_owned_patient_report(request.user, report_id)
+
+    if report.report_file:
+        report.report_file.delete(save=False)
+    report.delete()
+
+    messages.success(request, 'Report deleted successfully.')
+    return redirect('dashboard')
+
+
+@login_required
+@require_POST
+def replace_report(request, report_id):
+    """Replace an existing report file owned by the logged-in patient"""
+    report = _get_owned_patient_report(request.user, report_id)
+    form = ReportUploadForm(request.POST, request.FILES, instance=report)
+
+    if not form.is_valid():
+        for error_list in form.errors.values():
+            for error in error_list:
+                messages.error(request, error)
+        return redirect('dashboard')
+
+    uploaded_file = form.cleaned_data['report_file']
+    if report.report_file:
+        report.report_file.delete(save=False)
+
+    updated_report = form.save(commit=False)
+    updated_report.original_filename = os.path.basename(uploaded_file.name)
+    updated_report.file_type = (uploaded_file.content_type or mimetypes.guess_type(uploaded_file.name)[0] or 'application/octet-stream').lower()
+
+    patient = _get_or_create_patient(request.user)
+    if patient.therapist_id:
+        updated_report.doctor = patient.therapist_id
+
+    updated_report.save()
+    messages.success(request, 'Report replaced successfully.')
+    return redirect('dashboard')
 
 
 @login_required
@@ -141,18 +284,27 @@ def patient_list(request):
         therapist = Therapist.objects.create(therapist_id=request.user)
     
     # Get patients assigned to this therapist
-    my_patients = Patient.objects.filter(therapist_id=therapist)
+    my_patients = Patient.objects.filter(therapist_id=therapist).select_related('patient_id').annotate(
+        pending_task_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='pending')),
+        in_progress_task_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='in_progress')),
+    )
+    if _is_demo_therapist(therapist):
+        my_patients = my_patients.filter(patient_id__email=DEMO_PATIENT_EMAIL)
     
     # Get unassigned patients for therapist to claim
     unassigned_patients = Patient.objects.filter(therapist_id__isnull=True)
+    if _is_demo_therapist(therapist):
+        unassigned_patients = unassigned_patients.filter(patient_id__email=DEMO_PATIENT_EMAIL)
     
-    # Get all other patients (assigned to other therapists) for visibility
-    other_patients = Patient.objects.exclude(therapist_id=therapist).exclude(therapist_id__isnull=True)
+    # Prioritize patients who currently need follow-up
+    care_queue = my_patients.filter(
+        Q(pending_task_count__gt=0) | Q(in_progress_task_count__gt=0)
+    ).order_by('-in_progress_task_count', '-pending_task_count', 'patient_id__name')
     
     context = {
         'patients': my_patients,
         'unassigned_patients': unassigned_patients,
-        'other_patients': other_patients,
+        'care_queue': care_queue,
         'therapist': therapist,
     }
     return render(request, 'dashboard/patient_list.html', context)
@@ -164,17 +316,18 @@ def patient_detail(request, patient_id):
     if request.user.user_type != 'therapist':
         return redirect('dashboard')
     
-    patient = get_object_or_404(Patient, patient_id=patient_id)
-    therapist = get_object_or_404(Therapist, therapist_id=request.user)
+    therapist, patient = _get_assigned_patient_for_therapist(request.user, patient_id)
     
     # Get patient's tasks
     tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
     exercises = Exercise.objects.all()
+    reports = Report.objects.filter(patient=patient, doctor=therapist).select_related('patient__patient_id', 'doctor__therapist_id')
     
     context = {
         'patient': patient,
         'tasks': tasks,
         'exercises': exercises,
+        'reports': reports,
     }
     return render(request, 'dashboard/patient_detail.html', context)
 
@@ -188,7 +341,7 @@ def assign_task(request, patient_id):
     if request.method != 'POST':
         return redirect('patient_detail', patient_id=patient_id)
     
-    patient = get_object_or_404(Patient, patient_id=patient_id)
+    _, patient = _get_assigned_patient_for_therapist(request.user, patient_id)
     
     # Get selected exercises
     selected_exercises = request.POST.getlist('exercises')
@@ -229,12 +382,76 @@ def add_patient(request, patient_id):
     
     patient = get_object_or_404(Patient, patient_id=patient_id)
     therapist = get_object_or_404(Therapist, therapist_id=request.user)
+
+    # Demo therapist is limited to the demo patient account only.
+    if therapist.therapist_id.email == DEMO_THERAPIST_EMAIL and patient.patient_id.email != DEMO_PATIENT_EMAIL:
+        messages.error(request, 'Demo therapist can only add the demo patient account.')
+        return redirect('patient_list')
+
+    if patient.therapist_id and patient.therapist_id != therapist:
+        messages.error(request, 'This patient is already assigned to another therapist.')
+        return redirect('patient_list')
     
     patient.therapist_id = therapist
     patient.save()
     
     messages.success(request, f'{patient.patient_id.name} has been added to your patients.')
     return redirect('patient_list')
+
+
+@login_required
+@require_POST
+def remove_patient(request, patient_id):
+    """Remove a patient from the logged-in therapist's care"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+
+    therapist = get_object_or_404(Therapist, therapist_id=request.user)
+    patient = get_object_or_404(Patient.objects.select_related('patient_id', 'therapist_id'), patient_id=patient_id)
+
+    if patient.therapist_id != therapist:
+        messages.error(request, 'You can only remove patients assigned to your care.')
+        return redirect('patient_list')
+
+    patient.therapist_id = None
+    patient.save(update_fields=['therapist_id'])
+
+    messages.success(request, f'{patient.patient_id.name} has been removed from your care.')
+    return redirect('patient_list')
+
+
+@login_required
+def preview_report(request, report_id):
+    """Preview a report inline for the owning patient or assigned therapist"""
+    report = _get_accessible_report(request.user, report_id)
+    try:
+        response = FileResponse(
+            report.report_file.open('rb'),
+            content_type=report.file_type,
+            filename=report.original_filename,
+            as_attachment=False,
+        )
+    except FileNotFoundError as exc:
+        raise Http404('Report file not found') from exc
+
+    response['Content-Disposition'] = f'inline; filename="{report.original_filename}"'
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
+
+
+@login_required
+def download_report(request, report_id):
+    """Download a report for the owning patient or assigned therapist"""
+    report = _get_accessible_report(request.user, report_id)
+    try:
+        return FileResponse(
+            report.report_file.open('rb'),
+            content_type=report.file_type,
+            filename=report.original_filename,
+            as_attachment=True,
+        )
+    except FileNotFoundError as exc:
+        raise Http404('Report file not found') from exc
 
 
 @login_required

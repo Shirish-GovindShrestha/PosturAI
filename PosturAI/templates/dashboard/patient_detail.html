@@ -43,7 +43,61 @@
       <span class="label">Total Tasks</span>
       <span class="value">{{ tasks.count }}</span>
     </div>
+    <div class="info-item">
+      <span class="label">Shared Reports</span>
+      <span class="value">{{ reports.count }}</span>
+    </div>
   </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--primary-100)">🧾</span>
+      Medical Reports
+    </h2>
+  </div>
+
+  {% if reports %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Uploaded</th>
+          <th>Report</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for report in reports %}
+        <tr>
+          <td>{{ report.uploaded_at|date:"M d, Y • H:i" }}</td>
+          <td>
+            <div style="font-weight: 600;">{{ report.original_filename }}</div>
+            <div style="font-size: 0.8rem; color: var(--gray-500);">{{ report.file_path }}</div>
+          </td>
+          <td>{{ report.file_type }}</td>
+          <td style="max-width: 220px; color: var(--gray-500);">{{ report.description|default:"—"|truncatewords:12 }}</td>
+          <td style="min-width: 240px;">
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <a href="{% url 'preview_report' report.report_id %}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Preview</a>
+              <a href="{% url 'download_report' report.report_id %}" class="btn btn-primary btn-sm">Download</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon">🧾</div>
+    <h3>No medical reports shared yet</h3>
+    <p>This section will populate when the patient uploads PDF or image reports.</p>
+  </div>
+  {% endif %}
 </div>
 
 <!-- Assign Task Form -->

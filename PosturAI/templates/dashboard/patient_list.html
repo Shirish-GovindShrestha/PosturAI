@@ -55,9 +55,17 @@
             </span>
           </td>
           <td>
-            <a href="{% url 'patient_detail' patient.patient_id.user_id %}" class="btn btn-primary btn-sm">
-              View & Assign
-            </a>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+              <a href="{% url 'patient_detail' patient.patient_id.user_id %}" class="btn btn-primary btn-sm">
+                View & Assign
+              </a>
+              <form method="post" action="{% url 'remove_patient' patient.patient_id.user_id %}" style="margin: 0;" onsubmit="return confirm('Remove this patient from your care? They will become unassigned.');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">
+                  Remove from My Care
+                </button>
+              </form>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -126,7 +134,7 @@
 </div>
 {% endif %}
 
-{% if not patients and not unassigned_patients and not other_patients %}
+{% if not patients and not unassigned_patients %}
 <div class="card">
   <div class="empty-state">
     <div class="empty-state-icon">&#128269;</div>
@@ -136,55 +144,48 @@
 </div>
 {% endif %}
 
-{% if other_patients %}
+{% if patients %}
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--gray-100)">&#128100;</span>
-      Other Patients
+      <span class="icon" style="background: var(--warning-light)">&#128680;</span>
+      Care Queue
     </h2>
-    <span class="badge" style="background: var(--gray-100); color: var(--gray-700)">
-      {{ other_patients|length }} patients
+    <span class="badge" style="background: var(--warning-light); color: #9a3412">
+      {{ care_queue|length }} need attention
     </span>
   </div>
   <p style="color: var(--gray-500); margin-bottom: 1rem">
-    These patients are currently assigned to other therapists.
+    Focus list of your patients with pending or in-progress tasks.
   </p>
 
+  {% if care_queue %}
   <div class="table-container">
     <table class="table">
       <thead>
         <tr>
           <th>Patient</th>
-          <th>Email</th>
-          <th>Age</th>
-          <th>Gender</th>
-          <th>Assigned Therapist</th>
+          <th>Pending</th>
+          <th>In Progress</th>
           <th>Action</th>
         </tr>
       </thead>
       <tbody>
-        {% for patient in other_patients %}
+        {% for patient in care_queue %}
         <tr>
           <td>
             <div style="display: flex; align-items: center; gap: 0.75rem">
-              <div class="user-avatar" style="width: 36px; height: 36px; font-size: 0.875rem; background: linear-gradient(135deg, var(--gray-400), var(--gray-500));">
+              <div class="user-avatar" style="width: 36px; height: 36px; font-size: 0.875rem; background: linear-gradient(135deg, #f59e0b, #fb923c);">
                 {{ patient.patient_id.name|slice:":1"|upper }}
               </div>
               <span style="font-weight: 600">{{ patient.patient_id.name }}</span>
             </div>
           </td>
-          <td>{{ patient.patient_id.email }}</td>
-          <td>{{ patient.patient_id.age|default:"-" }}</td>
-          <td>{{ patient.patient_id.gender|default:"-"|title }}</td>
+          <td><span class="badge" style="background: #fff7ed; color: #c2410c;">{{ patient.pending_task_count }}</span></td>
+          <td><span class="badge" style="background: #eff6ff; color: #1d4ed8;">{{ patient.in_progress_task_count }}</span></td>
           <td>
-            <span class="badge" style="background: var(--primary-100); color: var(--primary)">
-              {{ patient.therapist_id.therapist_id.name }}
-            </span>
-          </td>
-          <td>
-            <a href="{% url 'patient_detail' patient.patient_id.user_id %}" class="btn btn-outline btn-sm">
-              View Details
+            <a href="{% url 'patient_detail' patient.patient_id.user_id %}" class="btn btn-primary btn-sm">
+              Open Patient
             </a>
           </td>
         </tr>
@@ -192,6 +193,13 @@
       </tbody>
     </table>
   </div>
+  {% else %}
+  <div class="empty-state" style="padding: 2rem;">
+    <div class="empty-state-icon">✅</div>
+    <h3>All caught up</h3>
+    <p>Your assigned patients currently have no pending or in-progress tasks.</p>
+  </div>
+  {% endif %}
 </div>
 {% endif %}
 
