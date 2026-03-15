@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from core.models import Patient, Report, Therapist, User
+from core.models import ClassifierModelVersion, Patient, Report, SystemConfig, Therapist, User
 
 
 class ReportSharingTests(TestCase):
@@ -295,3 +295,60 @@ class ReportSharingTests(TestCase):
         self.assertEqual(replace_response.status_code, 404)
         report.refresh_from_db()
         self.assertEqual(report.original_filename, original_name)
+
+
+class AdminModuleTests(TestCase):
+    def setUp(self):
+        self.temp_media_root = tempfile.mkdtemp()
+        self.enterContext(override_settings(MEDIA_ROOT=self.temp_media_root))
+
+        self.admin_user = User.objects.create_user(
+            email='admin@example.com',
+            password='password123',
+            name='Platform Admin',
+            user_type='admin',
+        )
+        self.therapist_user = User.objects.create_user(
+            email='therapist@example.com',
+            password='password123',
+            name='Therapist User',
+            user_type='therapist',
+        )
+        self.therapist = Therapist.objects.create(therapist_id=self.therapist_user)
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_media_root, ignore_errors=True)
+
+    def _make_model_version(self, version_label, is_active=False):
+        mv = ClassifierModelVersion.objects.create(
+            version_label=version_label,
+            is_active=is_active,
+            uploaded_by=self.admin_user,
+        )
+        mv.model_file.save(f'{version_label}.onnx', ContentFile(b'fake-onnx-binary'), save=True)
+        return mv
+
+    def test_non_admin_cannot_access_admin_pages(self):
+        self.client.force_login(self.therapist_user)
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertRedirects(response, reverse('dashboard'))
+
+    def test_admin_can_access_admin_pages(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse('admin_dashboard'))
+        self.assertEqual(response.status_code, 200)
+
+    def test_admin_can_activate_model_version_and_update_config(self):
+        self.client.force_login(self.admin_user)
+        active = self._make_model_version('v1', is_active=True)
+        target = self._make_model_version('v2', is_active=False)
+
+        response = self.client.post(reverse('admin_model_activate', args=[target.model_id]))
+
+        self.assertRedirects(response, reverse('admin_model_manager'))
+        active.refresh_from_db()
+        target.refresh_from_db()
+        self.assertFalse(active.is_active)
+        self.assertTrue(target.is_active)
+        cfg = SystemConfig.objects.get(key='active_classifier_model')
+        self.assertEqual(cfg.value, 'v2')

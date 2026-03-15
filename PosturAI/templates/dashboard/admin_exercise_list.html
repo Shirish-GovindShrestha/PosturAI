@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Exercise CRUD - PosturAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0;">
+    <h1>Exercise Library Management</h1>
+    <p>Create, update, and remove exercises used by classifier workflows.</p>
+  </div>
+  <a href="{% url 'admin_exercise_create' %}" class="btn btn-primary">+ New Exercise</a>
+</div>
+
+<div class="dash-card">
+  {% if exercises %}
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Difficulty</th>
+          <th>Target Muscle Groups</th>
+          <th>Pose Landmarks</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exercise in exercises %}
+        <tr>
+          <td>
+            <strong>{{ exercise.name }}</strong>
+            <div style="font-size: 0.8rem; color: var(--gray-500);">{{ exercise.description|default:'No description'|truncatewords:10 }}</div>
+          </td>
+          <td>{{ exercise.difficulty_level|title }}</td>
+          <td>
+            {% if exercise.target_muscle_groups %}
+              {{ exercise.target_muscle_groups|join:', ' }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            {% if exercise.required_pose_landmarks %}
+              {{ exercise.required_pose_landmarks|join:', ' }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <a href="{% url 'admin_exercise_edit' exercise.exercise_id %}" class="btn btn-outline btn-sm">Edit</a>
+              <form method="post" action="{% url 'admin_exercise_delete' exercise.exercise_id %}" style="margin:0;" onsubmit="return confirm('Delete this exercise?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-state-icon">&#128170;</div>
+    <h3>No exercises defined</h3>
+    <p>Create the first exercise to begin classifier library expansion.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,4 +1,5 @@
 import os
+import hashlib
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
@@ -24,6 +25,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     USER_TYPE_CHOICES = [
         ('patient', 'Patient'),
         ('therapist', 'Therapist'),
+        ('admin', 'Admin'),
     ]
     
     GENDER_CHOICES = [
@@ -136,6 +138,8 @@ class Exercise(models.Model):
     image_url = models.URLField(blank=True, null=True)
     priority = models.CharField(max_length=20, choices=PRIORITY_CHOICES, default='medium')
     difficulty_level = models.CharField(max_length=20, choices=DIFFICULTY_CHOICES, default='beginner')
+    target_muscle_groups = models.JSONField(default=list, blank=True)
+    required_pose_landmarks = models.JSONField(default=list, blank=True)
     
     class Meta:
         db_table = 'exercise'
@@ -297,6 +301,81 @@ class Report(models.Model):
     @property
     def is_image(self):
         return self.file_type in {'image/jpeg', 'image/jpg', 'image/png'}
+
+
+def classifier_model_upload_path(instance, filename):
+    extension = os.path.splitext(filename)[1].lower() or '.onnx'
+    return f"models/versions/{instance.version_label}{extension}"
+
+
+class ClassifierModelVersion(models.Model):
+    """Versioned ONNX classifier models managed by admins"""
+    model_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)
+    version_label = models.CharField(max_length=64, unique=True)
+    model_file = models.FileField(
+        upload_to=classifier_model_upload_path,
+        validators=[FileExtensionValidator(allowed_extensions=['onnx'])],
+    )
+    checksum_sha256 = models.CharField(max_length=64, blank=True)
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='uploaded_classifier_models',
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True, null=True)
+    is_active = models.BooleanField(default=False)
+    rollback_from = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='rollback_children',
+    )
+
+    class Meta:
+        db_table = 'classifier_model_version'
+        ordering = ['-uploaded_at']
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.model_file and not self.checksum_sha256:
+            hasher = hashlib.sha256()
+            self.model_file.open('rb')
+            try:
+                for chunk in self.model_file.chunks():
+                    hasher.update(chunk)
+            finally:
+                self.model_file.close()
+            self.checksum_sha256 = hasher.hexdigest()
+            super().save(update_fields=['checksum_sha256'])
+
+    def __str__(self):
+        status = 'active' if self.is_active else 'inactive'
+        return f"{self.version_label} ({status})"
+
+
+class SystemConfig(models.Model):
+    """Editable key/value settings managed by admins"""
+    key = models.CharField(max_length=128, primary_key=True)
+    value = models.TextField(blank=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_system_configs',
+    )
+
+    class Meta:
+        db_table = 'system_config'
+        ordering = ['key']
+
+    def __str__(self):
+        return self.key
 
 
 class TherapistFeedback(models.Model):

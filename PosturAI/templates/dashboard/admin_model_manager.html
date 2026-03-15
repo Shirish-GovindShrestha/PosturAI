@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Model Management - PosturAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0;">
+    <h1>Classifier Model Management</h1>
+    <p>Upload, activate, and roll back ONNX classifier versions.</p>
+  </div>
+</div>
+
+<div class="dash-grid">
+  <div class="dash-col-left">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Upload New ONNX Version</h2>
+      </div>
+      <form method="post" action="{% url 'admin_model_upload' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="id_version_label">Version Label</label>
+          <input id="id_version_label" name="version_label" type="text" required placeholder="e.g. v1.3.0" />
+        </div>
+        <div class="form-group">
+          <label for="id_model_file">ONNX File</label>
+          <input id="id_model_file" name="model_file" type="file" accept=".onnx" required />
+        </div>
+        <div class="form-group">
+          <label for="id_notes">Notes</label>
+          <textarea id="id_notes" name="notes" rows="3" placeholder="What changed in this version?"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Upload Version</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="dash-col-right">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Version History</h2>
+      </div>
+      {% if versions %}
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Status</th>
+              <th>Checksum</th>
+              <th>Uploaded</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for version in versions %}
+            <tr>
+              <td>
+                <strong>{{ version.version_label }}</strong>
+                {% if version.notes %}
+                <div style="font-size: 0.8rem; color: var(--gray-500);">{{ version.notes|truncatewords:10 }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if version.is_active %}
+                <span class="badge badge-completed">Active</span>
+                {% else %}
+                <span class="badge" style="background: var(--gray-100); color: var(--gray-700);">Inactive</span>
+                {% endif %}
+              </td>
+              <td style="font-size:0.8rem; color: var(--gray-500);">{{ version.checksum_sha256|default:'-'|slice:":12" }}{% if version.checksum_sha256 %}...{% endif %}</td>
+              <td>{{ version.uploaded_at|date:"M d, Y H:i" }}</td>
+              <td>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                  {% if not version.is_active %}
+                  <form method="post" action="{% url 'admin_model_activate' version.model_id %}" style="margin:0;">
+                    {% csrf_token %}
+                    <button class="btn btn-primary btn-sm" type="submit">Activate</button>
+                  </form>
+                  <form method="post" action="{% url 'admin_model_rollback' version.model_id %}" style="margin:0;">
+                    {% csrf_token %}
+                    <button class="btn btn-outline btn-sm" type="submit">Rollback To</button>
+                  </form>
+                  {% endif %}
+                  <a href="{{ version.model_file.url }}" class="btn btn-outline btn-sm" target="_blank" rel="noopener">Download</a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p style="color: var(--gray-500);">No uploaded versions yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

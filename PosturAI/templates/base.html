@@ -52,6 +52,14 @@
             </a>
           </li>
           {% endif %}
+          {% if user.user_type == 'admin' %}
+          <li>
+            <a href="{% url 'admin_dashboard' %}" class="sidebar-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l7 4v6c0 5-3.5 9.5-7 10-3.5-.5-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+              <span>Admin Console</span>
+            </a>
+          </li>
+          {% endif %}
         </ul>
         <div class="sidebar-footer">
           <a href="{% url 'profile' %}" class="sidebar-user">

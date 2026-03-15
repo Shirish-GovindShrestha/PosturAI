@@ -2,7 +2,8 @@ from django.contrib import admin
 from .models import (
     User, Patient, Therapist, Exercise, 
     AssignedTask, TaskExercise, TherapistFeedback, 
-    PostureRecord, CustomRoutine, CustomRoutineExercise, Report
+    PostureRecord, CustomRoutine, CustomRoutineExercise, Report,
+    ClassifierModelVersion, SystemConfig
 )
 
 
@@ -39,9 +40,15 @@ class TherapistAdmin(admin.ModelAdmin):
 
 @admin.register(Exercise)
 class ExerciseAdmin(admin.ModelAdmin):
-    list_display = ('name', 'difficulty_level', 'priority')
+    list_display = ('name', 'difficulty_level', 'priority', 'muscle_group_count', 'landmark_count')
     list_filter = ('difficulty_level', 'priority')
     search_fields = ('name', 'description')
+
+    def muscle_group_count(self, obj):
+        return len(obj.target_muscle_groups or [])
+
+    def landmark_count(self, obj):
+        return len(obj.required_pose_landmarks or [])
 
 @admin.register(AssignedTask)
 class AssignedTaskAdmin(admin.ModelAdmin):
@@ -76,3 +83,16 @@ class ReportAdmin(admin.ModelAdmin):
     list_display = ('original_filename', 'patient', 'doctor', 'file_type', 'uploaded_at')
     list_filter = ('file_type', 'uploaded_at')
     search_fields = ('original_filename', 'patient__patient_id__name', 'doctor__therapist_id__name')
+
+
+@admin.register(ClassifierModelVersion)
+class ClassifierModelVersionAdmin(admin.ModelAdmin):
+    list_display = ('version_label', 'is_active', 'uploaded_by', 'uploaded_at')
+    list_filter = ('is_active', 'uploaded_at')
+    search_fields = ('version_label', 'notes', 'checksum_sha256')
+
+
+@admin.register(SystemConfig)
+class SystemConfigAdmin(admin.ModelAdmin):
+    list_display = ('key', 'value', 'updated_by', 'updated_at')
+    search_fields = ('key', 'value')

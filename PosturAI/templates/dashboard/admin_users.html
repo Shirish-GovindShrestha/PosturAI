@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Users - PosturAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0;">
+    <h1>User Management</h1>
+    <p>Manage user roles and active status.</p>
+  </div>
+</div>
+
+<div class="dash-card">
+  <div class="table-container">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Active</th>
+          <th>Save</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in users %}
+        <tr>
+          <form method="post" action="{% url 'admin_update_user' item.user_id %}">
+            {% csrf_token %}
+            <td>{{ item.name }}</td>
+            <td>{{ item.email }}</td>
+            <td>
+              <select name="user_type">
+                <option value="patient" {% if item.user_type == 'patient' %}selected{% endif %}>Patient</option>
+                <option value="therapist" {% if item.user_type == 'therapist' %}selected{% endif %}>Therapist</option>
+                <option value="admin" {% if item.user_type == 'admin' %}selected{% endif %}>Admin</option>
+              </select>
+              <input type="hidden" name="name" value="{{ item.name }}" />
+              <input type="hidden" name="email" value="{{ item.email }}" />
+            </td>
+            <td>
+              <label style="display:flex; gap:0.45rem; align-items:center;">
+                <input type="checkbox" name="is_active" {% if item.is_active %}checked{% endif %} />
+                <span>{{ item.is_active|yesno:"Yes,No" }}</span>
+              </label>
+            </td>
+            <td><button type="submit" class="btn btn-primary btn-sm">Update</button></td>
+          </form>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

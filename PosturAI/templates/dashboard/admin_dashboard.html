@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Dashboard - PosturAI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div class="dashboard-header" style="margin-bottom: 0;">
+    <h1>Admin Command Center</h1>
+    <p>Oversee users, model deployments, and platform configuration.</p>
+  </div>
+</div>
+
+<div class="stats-grid stats-grid-4">
+  <div class="stat-card stat-card-blue"><div class="stat-card-inner"><div class="stat-info"><span class="stat-label">Users</span><span class="stat-value">{{ user_count }}</span></div><div class="stat-icon-circle blue"><span>&#128101;</span></div></div></div>
+  <div class="stat-card stat-card-green"><div class="stat-card-inner"><div class="stat-info"><span class="stat-label">Patients</span><span class="stat-value">{{ patient_count }}</span></div><div class="stat-icon-circle green"><span>&#128100;</span></div></div></div>
+  <div class="stat-card stat-card-orange"><div class="stat-card-inner"><div class="stat-info"><span class="stat-label">Therapists</span><span class="stat-value">{{ therapist_count }}</span></div><div class="stat-icon-circle orange"><span>&#127973;</span></div></div></div>
+  <div class="stat-card stat-card-red"><div class="stat-card-inner"><div class="stat-info"><span class="stat-label">Exercises</span><span class="stat-value">{{ exercise_count }}</span></div><div class="stat-icon-circle red"><span>&#128170;</span></div></div></div>
+</div>
+
+<div class="dash-grid">
+  <div class="dash-col-left">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Quick Admin Actions</h2>
+      </div>
+      <div class="quick-actions-grid">
+        <a href="{% url 'admin_user_list' %}" class="quick-action-item"><span class="quick-action-icon blue">&#9881;</span><span>Manage Users</span></a>
+        <a href="{% url 'admin_model_manager' %}" class="quick-action-item"><span class="quick-action-icon green">&#129302;</span><span>Deploy Models</span></a>
+        <a href="{% url 'admin_exercise_list' %}" class="quick-action-item"><span class="quick-action-icon orange">&#127947;</span><span>Exercise Library</span></a>
+        <a href="{% url 'admin_system_config' %}" class="quick-action-item"><span class="quick-action-icon red">&#128295;</span><span>System Config</span></a>
+      </div>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Model Deployment Status</h2>
+      </div>
+      {% if active_model %}
+      <p><strong>Active:</strong> {{ active_model.version_label }}</p>
+      <p style="color: var(--gray-500);">Uploaded {{ active_model.uploaded_at|date:"M d, Y H:i" }}{% if active_model.uploaded_by %} by {{ active_model.uploaded_by.name }}{% endif %}</p>
+      {% else %}
+      <p style="color: var(--gray-500);">No managed model is currently active. The built-in static model is in use.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="dash-col-right">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Recent Model Versions</h2>
+      </div>
+      {% if latest_models %}
+      <ul style="list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem;">
+        {% for model in latest_models %}
+        <li style="padding: 0.75rem; border: 1px solid var(--gray-100); border-radius: 10px;">
+          <strong>{{ model.version_label }}</strong>
+          {% if model.is_active %}<span class="badge badge-completed" style="margin-left: 0.4rem;">Active</span>{% endif %}
+          <div style="font-size: 0.85rem; color: var(--gray-500); margin-top: 0.2rem;">{{ model.uploaded_at|date:"M d, Y H:i" }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="color: var(--gray-500);">No model versions uploaded yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>System Configuration</h2>
+      </div>
+      {% if system_configs %}
+      <ul style="list-style: none; margin: 0; padding: 0; display: grid; gap: 0.65rem;">
+        {% for cfg in system_configs %}
+        <li>
+          <span style="font-weight: 600;">{{ cfg.key }}</span>
+          <div style="font-size: 0.85rem; color: var(--gray-500);">{{ cfg.value|default:'(empty)' }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="color: var(--gray-500);">No system configs set yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

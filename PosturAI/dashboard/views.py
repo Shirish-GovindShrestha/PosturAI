@@ -1,5 +1,6 @@
 import mimetypes
 import os
+from functools import wraps
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
@@ -10,15 +11,46 @@ from django.views.decorators.http import require_POST
 from django.conf import settings
 from django.urls import reverse
 from django.db.models import Count, Q
+from django.db import transaction
 import json
 import requests
-from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine, CustomRoutineExercise, Report
-from .forms import ReportUploadForm
+from core.models import (
+    AssignedTask,
+    ClassifierModelVersion,
+    CustomRoutine,
+    CustomRoutineExercise,
+    Exercise,
+    Patient,
+    Report,
+    SystemConfig,
+    TaskExercise,
+    Therapist,
+    User,
+)
+from .forms import (
+    AdminUserUpdateForm,
+    ClassifierModelUploadForm,
+    ExerciseAdminForm,
+    ReportUploadForm,
+    SystemConfigForm,
+)
 
 User = get_user_model()
 
 DEMO_THERAPIST_EMAIL = 'demo.therapist@posturai.com'
 DEMO_PATIENT_EMAIL = 'demo.patient@posturai.com'
+
+
+def admin_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def _wrapped(request, *args, **kwargs):
+        if request.user.user_type != 'admin':
+            messages.error(request, 'Admin access is required.')
+            return redirect('dashboard')
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 
 def _get_or_create_patient(user):
@@ -28,6 +60,30 @@ def _get_or_create_patient(user):
 
 def _is_demo_therapist(therapist):
     return therapist.therapist_id.email == DEMO_THERAPIST_EMAIL
+
+
+def _get_classifier_model_url():
+    active_model = ClassifierModelVersion.objects.filter(is_active=True).order_by('-uploaded_at').first()
+    if active_model and active_model.model_file:
+        return f"{active_model.model_file.url}?v={active_model.version_label}", active_model.version_label
+    return f"{settings.STATIC_URL}models/exercise_classifier.onnx", 'built-in'
+
+
+def _record_active_model_setting(version_label, updated_by):
+    config, _ = SystemConfig.objects.get_or_create(key='active_classifier_model')
+    config.value = version_label
+    config.updated_by = updated_by
+    config.save(update_fields=['value', 'updated_by', 'updated_at'])
+
+
+def _activate_model_version(target_version, updated_by, rollback_from=None):
+    with transaction.atomic():
+        ClassifierModelVersion.objects.filter(is_active=True).exclude(pk=target_version.pk).update(is_active=False)
+        target_version.is_active = True
+        if rollback_from is not None:
+            target_version.rollback_from = rollback_from
+        target_version.save(update_fields=['is_active', 'rollback_from'])
+        _record_active_model_setting(target_version.version_label, updated_by)
 
 
 def _get_assigned_patient_for_therapist(user, patient_id):
@@ -93,10 +149,200 @@ def dashboard(request):
     """Main dashboard - routes to appropriate dashboard based on user type"""
     user = request.user
     
+    if user.user_type == 'admin':
+        return admin_dashboard(request)
     if user.user_type == 'therapist':
         return therapist_dashboard(request)
     else:
         return patient_dashboard(request)
+
+
+@admin_required
+def admin_dashboard(request):
+    users = User.objects.all()
+    latest_models = ClassifierModelVersion.objects.order_by('-uploaded_at')[:5]
+    active_model = ClassifierModelVersion.objects.filter(is_active=True).order_by('-uploaded_at').first()
+
+    context = {
+        'user_count': users.count(),
+        'patient_count': users.filter(user_type='patient').count(),
+        'therapist_count': users.filter(user_type='therapist').count(),
+        'admin_count': users.filter(user_type='admin').count(),
+        'exercise_count': Exercise.objects.count(),
+        'active_model': active_model,
+        'latest_models': latest_models,
+        'system_configs': SystemConfig.objects.order_by('key')[:8],
+    }
+    return render(request, 'dashboard/admin_dashboard.html', context)
+
+
+@admin_required
+def admin_user_list(request):
+    users = User.objects.order_by('name', 'email')
+    return render(request, 'dashboard/admin_users.html', {'users': users})
+
+
+@admin_required
+@require_POST
+def admin_update_user(request, user_id):
+    target_user = get_object_or_404(User, user_id=user_id)
+    form = AdminUserUpdateForm(request.POST, instance=target_user)
+
+    if not form.is_valid():
+        for error_list in form.errors.values():
+            for error in error_list:
+                messages.error(request, error)
+        return redirect('admin_user_list')
+
+    updated_user = form.save(commit=False)
+
+    if target_user.user_id == request.user.user_id and updated_user.user_type != 'admin':
+        messages.error(request, 'You cannot remove your own admin role.')
+        return redirect('admin_user_list')
+
+    if target_user.user_id == request.user.user_id and not updated_user.is_active:
+        messages.error(request, 'You cannot deactivate your own account.')
+        return redirect('admin_user_list')
+
+    updated_user.save()
+
+    if updated_user.user_type == 'therapist':
+        Therapist.objects.get_or_create(therapist_id=updated_user)
+    if updated_user.user_type == 'patient':
+        Patient.objects.get_or_create(patient_id=updated_user)
+
+    messages.success(request, f'Updated user {updated_user.email}.')
+    return redirect('admin_user_list')
+
+
+@admin_required
+def admin_system_config(request):
+    form = SystemConfigForm()
+    configs = SystemConfig.objects.order_by('key')
+    return render(request, 'dashboard/admin_system_config.html', {'configs': configs, 'form': form})
+
+
+@admin_required
+@require_POST
+def admin_system_config_save(request):
+    form = SystemConfigForm(request.POST)
+    if not form.is_valid():
+        for error_list in form.errors.values():
+            for error in error_list:
+                messages.error(request, error)
+        return redirect('admin_system_config')
+
+    key = form.cleaned_data['key']
+    value = form.cleaned_data['value']
+    config, _ = SystemConfig.objects.get_or_create(key=key)
+    config.value = value
+    config.updated_by = request.user
+    config.save(update_fields=['value', 'updated_by', 'updated_at'])
+
+    messages.success(request, f'Updated configuration key "{key}".')
+    return redirect('admin_system_config')
+
+
+@admin_required
+def admin_model_manager(request):
+    versions = ClassifierModelVersion.objects.select_related('uploaded_by').order_by('-uploaded_at')
+    form = ClassifierModelUploadForm()
+    return render(
+        request,
+        'dashboard/admin_model_manager.html',
+        {
+            'versions': versions,
+            'form': form,
+            'active_model': versions.filter(is_active=True).first(),
+        },
+    )
+
+
+@admin_required
+@require_POST
+def admin_model_upload(request):
+    form = ClassifierModelUploadForm(request.POST, request.FILES)
+    if not form.is_valid():
+        for error_list in form.errors.values():
+            for error in error_list:
+                messages.error(request, error)
+        return redirect('admin_model_manager')
+
+    new_version = form.save(commit=False)
+    new_version.uploaded_by = request.user
+    new_version.save()
+
+    if not ClassifierModelVersion.objects.filter(is_active=True).exists():
+        _activate_model_version(new_version, request.user)
+
+    messages.success(request, f'Model {new_version.version_label} uploaded successfully.')
+    return redirect('admin_model_manager')
+
+
+@admin_required
+@require_POST
+def admin_model_activate(request, model_id):
+    target_version = get_object_or_404(ClassifierModelVersion, model_id=model_id)
+    previous_active = ClassifierModelVersion.objects.filter(is_active=True).exclude(pk=target_version.pk).first()
+    _activate_model_version(target_version, request.user, rollback_from=previous_active)
+
+    messages.success(request, f'Activated model version {target_version.version_label}.')
+    return redirect('admin_model_manager')
+
+
+@admin_required
+@require_POST
+def admin_model_rollback(request, model_id):
+    target_version = get_object_or_404(ClassifierModelVersion, model_id=model_id)
+    previous_active = ClassifierModelVersion.objects.filter(is_active=True).exclude(pk=target_version.pk).first()
+    _activate_model_version(target_version, request.user, rollback_from=previous_active)
+
+    messages.success(request, f'Rollback complete. Active model is now {target_version.version_label}.')
+    return redirect('admin_model_manager')
+
+
+@admin_required
+def admin_exercise_list(request):
+    exercises = Exercise.objects.order_by('name')
+    return render(request, 'dashboard/admin_exercise_list.html', {'exercises': exercises})
+
+
+@admin_required
+def admin_exercise_create(request):
+    if request.method == 'POST':
+        form = ExerciseAdminForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Exercise created successfully.')
+            return redirect('admin_exercise_list')
+    else:
+        form = ExerciseAdminForm()
+
+    return render(request, 'dashboard/admin_exercise_form.html', {'form': form, 'page_title': 'Add Exercise'})
+
+
+@admin_required
+def admin_exercise_edit(request, exercise_id):
+    exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
+    if request.method == 'POST':
+        form = ExerciseAdminForm(request.POST, instance=exercise)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Exercise updated successfully.')
+            return redirect('admin_exercise_list')
+    else:
+        form = ExerciseAdminForm(instance=exercise)
+
+    return render(request, 'dashboard/admin_exercise_form.html', {'form': form, 'page_title': f'Edit {exercise.name}'})
+
+
+@admin_required
+@require_POST
+def admin_exercise_delete(request, exercise_id):
+    exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
+    exercise.delete()
+    messages.success(request, 'Exercise deleted.')
+    return redirect('admin_exercise_list')
 
 
 @login_required
@@ -557,8 +803,11 @@ def delete_custom_routine(request, routine_id):
 def exercises(request):
     """View all exercises"""
     exercises = Exercise.objects.all()
+    model_url, model_version = _get_classifier_model_url()
     context = {
         'exercises': exercises,
+        'classifier_model_url': model_url,
+        'classifier_model_version': model_version,
     }
     return render(request, 'dashboard/exercises.html', context)
 
@@ -619,6 +868,8 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
         if task_exercise:
             assigned_reps = task_exercise.assigned_reps
 
+    model_url, model_version = _get_classifier_model_url()
+
     context = {
         'exercise': exercise,
         'assigned_reps': assigned_reps,
@@ -631,6 +882,8 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
         'next_exercise_url': next_exercise_url,
         'return_url': return_url,
         'try_again_url': try_again_url,
+        'classifier_model_url': model_url,
+        'classifier_model_version': model_version,
     }
     return render(request, 'dashboard/perform_exercise.html', context)
 

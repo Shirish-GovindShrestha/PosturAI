@@ -4,7 +4,7 @@
 {% block title %}Perform {{ exercise.name }} - PosturAI{% endblock %}
 
 {% block extra_css %}
-<link rel="preload" href="{% static 'models/exercise_classifier.onnx' %}" as="fetch" crossorigin>
+<link rel="preload" href="{{ classifier_model_url }}" as="fetch" crossorigin>
 <link rel="preload" href="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.14.0/dist/ort.min.js" as="script">
 <link rel="preload" href="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" as="script">
 <style>
@@ -614,7 +614,8 @@
 <script>
   // Configuration
   const CONFIG = {
-    MODEL_PATH: "/static/models/exercise_classifier.onnx",
+    MODEL_PATH: "{{ classifier_model_url|escapejs }}",
+    MODEL_VERSION: "{{ classifier_model_version|default:'built-in'|escapejs }}",
     TARGET_EXERCISE: "{{ exercise.name }}",
     NUM_LANDMARKS: 33,
     LANDMARK_DIMS: 3,

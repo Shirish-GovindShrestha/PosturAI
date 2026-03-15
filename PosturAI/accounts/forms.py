@@ -9,6 +9,13 @@ class CustomUserCreationForm(UserCreationForm):
         model = User
         fields = ('email', 'name', 'user_type', 'age', 'gender', 'phone_number')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['user_type'].choices = [
+            ('patient', 'Patient'),
+            ('therapist', 'Therapist'),
+        ]
+
 
 class ProfileUpdateForm(forms.ModelForm):
     """Form for updating user profile information"""
