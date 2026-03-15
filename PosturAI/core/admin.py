@@ -2,8 +2,15 @@ from django.contrib import admin
 from .models import (
     User, Patient, Therapist, Exercise, 
     AssignedTask, TaskExercise, TherapistFeedback, 
-    PostureRecord, CustomRoutine
+    PostureRecord, CustomRoutine, CustomRoutineExercise
 )
+
+
+class CustomRoutineExerciseInline(admin.TabularInline):
+    model = CustomRoutineExercise
+    extra = 1
+    fields = ('sort_order', 'exercise', 'assigned_reps')
+    ordering = ('sort_order',)
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
@@ -61,4 +68,4 @@ class PostureRecordAdmin(admin.ModelAdmin):
 class CustomRoutineAdmin(admin.ModelAdmin):
     list_display = ('routine_id', 'name', 'patient', 'created_at')
     search_fields = ('name', 'patient__patient_id__name')
-    filter_horizontal = ('exercises',)
+    inlines = (CustomRoutineExerciseInline,)

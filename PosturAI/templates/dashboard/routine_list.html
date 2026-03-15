@@ -130,17 +130,17 @@
         <tr>
           <td style="font-weight: 600;">{{ routine.name }}</td>
           <td>
-            {% for ex in routine.exercises.all %}
-            <span class="badge badge-exercise">{{ ex.name }}</span>
+            {% for routine_exercise in routine.routine_exercises.all %}
+            <span class="badge badge-exercise">{{ routine_exercise.sort_order }}. {{ routine_exercise.exercise.name }} ({{ routine_exercise.assigned_reps }})</span>
             {% empty %} — {% endfor %}
           </td>
           <td style="max-width: 200px;">{{ routine.description|default:"—"|truncatewords:8 }}</td>
           <td>{{ routine.created_at|date:"M d, Y" }}</td>
           <td>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              {% with first_ex=routine.exercises.first %}
-                {% if first_ex %}
-                <a href="{% url 'perform_exercise' first_ex.exercise_id %}" class="btn btn-primary btn-sm">▶ Start</a>
+              {% with first_item=routine.first_routine_exercise %}
+                {% if first_item %}
+                <a href="{% url 'perform_exercise' first_item.exercise.exercise_id %}?routine={{ routine.routine_id }}&step=1" class="btn btn-primary btn-sm">▶ Start</a>
                 {% endif %}
               {% endwith %}
               <form action="{% url 'delete_custom_routine' routine.routine_id %}" method="post" style="margin:0;" onsubmit="return confirm('Delete this routine?');">

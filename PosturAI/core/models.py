@@ -202,11 +202,6 @@ class CustomRoutine(models.Model):
     )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, null=True)
-    exercises = models.ManyToManyField(
-        Exercise,
-        related_name='custom_routines',
-        blank=True
-    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -216,6 +211,41 @@ class CustomRoutine(models.Model):
 
     def __str__(self):
         return f"{self.name} — {self.patient.patient_id.name}"
+
+    @property
+    def first_routine_exercise(self):
+        return self.routine_exercises.select_related('exercise').first()
+
+    @property
+    def total_assigned_reps(self):
+        return sum(item.assigned_reps for item in self.routine_exercises.all())
+
+
+class CustomRoutineExercise(models.Model):
+    """Ordered exercises within a patient's custom routine"""
+    routine = models.ForeignKey(
+        CustomRoutine,
+        on_delete=models.CASCADE,
+        related_name='routine_exercises'
+    )
+    exercise = models.ForeignKey(
+        Exercise,
+        on_delete=models.CASCADE,
+        related_name='custom_routine_entries'
+    )
+    sort_order = models.PositiveIntegerField(default=1)
+    assigned_reps = models.PositiveIntegerField(default=10)
+
+    class Meta:
+        db_table = 'custom_routine_exercise'
+        ordering = ['sort_order', 'id']
+        unique_together = (
+            ('routine', 'sort_order'),
+            ('routine', 'exercise'),
+        )
+
+    def __str__(self):
+        return f"{self.routine.name} - {self.sort_order}. {self.exercise.name} ({self.assigned_reps} reps)"
 
 
 class TherapistFeedback(models.Model):

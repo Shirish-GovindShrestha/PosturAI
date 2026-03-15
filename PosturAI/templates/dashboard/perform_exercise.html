@@ -305,6 +305,40 @@
     margin: 0.25rem 0;
   }
 
+  .routine-progress-card {
+    margin-bottom: 1rem;
+    background: linear-gradient(135deg, rgba(14, 116, 144, 0.08), rgba(8, 145, 178, 0.14));
+    border: 1px solid rgba(8, 145, 178, 0.18);
+  }
+
+  .routine-step-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .routine-step-item {
+    padding: 0.5rem 0.75rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    color: var(--gray-600);
+    font-size: 0.85rem;
+    border: 1px solid var(--gray-200);
+  }
+
+  .routine-step-item.is-active {
+    background: #0e7490;
+    color: white;
+    border-color: #0e7490;
+  }
+
+  .routine-step-item.is-done {
+    background: rgba(16, 185, 129, 0.12);
+    color: #047857;
+    border-color: rgba(16, 185, 129, 0.2);
+  }
+
 
 
   .loading-spinner {
@@ -404,9 +438,33 @@
     <h1>
       {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack" %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %} {{ exercise.name }}
     </h1>
-    <p>Position yourself in front of the camera and start the exercise</p>
+    <p>
+      {% if is_custom_routine %}
+      Routine: {{ routine.name }} · Exercise {{ current_step }} of {{ total_steps }}
+      {% else %}
+      Position yourself in front of the camera and start the exercise
+      {% endif %}
+    </p>
   </div>
 </div>
+
+{% if is_custom_routine %}
+<div class="card routine-progress-card">
+  <div class="card-header">
+    <h2 class="card-title">📋 Routine Progress</h2>
+  </div>
+  <p style="margin: 0; color: var(--gray-600);">
+    {{ routine.name }} includes {{ total_steps }} exercise{{ total_steps|pluralize }} and {{ routine.total_assigned_reps }} total reps.
+  </p>
+  <div class="routine-step-list">
+    {% for routine_item in routine_items %}
+    <span class="routine-step-item {% if forloop.counter < current_step %}is-done{% elif forloop.counter == current_step %}is-active{% endif %}">
+      {{ forloop.counter }}. {{ routine_item.exercise.name }} ({{ routine_item.assigned_reps }})
+    </span>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 
 <div class="perform-container">
   <div class="video-section">
@@ -470,11 +528,17 @@
       <h3>Session Complete! 🎉</h3>
       <div class="performance-score" id="finalScore">--</div>
       <div class="performance-details" id="performanceDetails"></div>
+      <p id="autoAdvanceNote" style="display: none; margin-top: 1rem; font-weight: 600;"></p>
       <div class="controls-row" style="margin-top: 1.5rem">
-        <a href="{% url 'exercises' %}" class="btn btn-secondary"
-          >← Back to Exercises</a
+        <a href="{{ return_url }}" class="btn btn-secondary"
+          >← {% if is_custom_routine %}Back to Routines{% else %}Back to Exercises{% endif %}</a
         >
-        <button class="btn btn-primary" onclick="location.reload()">
+        {% if next_exercise_url %}
+        <a href="{{ next_exercise_url }}" class="btn btn-primary" id="nextExerciseBtn" style="display: none;">
+          Next Exercise →
+        </a>
+        {% endif %}
+        <button class="btn btn-primary" onclick="window.location.href='{{ try_again_url|escapejs }}'">
           Try Again
         </button>
       </div>
@@ -599,6 +663,10 @@
   // Rep counting state
   const assignedReps = parseInt("{{ assigned_reps|default:'10' }}", 10);
   const taskExerciseId = "{{ task_exercise_id|default:'null' }}" === "null" ? null : parseInt("{{ task_exercise_id|default:'null' }}", 10);
+  const isCustomRoutine = {{ is_custom_routine|yesno:"true,false" }};
+  const currentStep = parseInt("{{ current_step|default:'0' }}", 10);
+  const totalSteps = parseInt("{{ total_steps|default:'0' }}", 10);
+  const nextExerciseUrl = "{{ next_exercise_url|default:''|escapejs }}";
   let repsRemaining = assignedReps;
   let repsCompleted = 0;
   let lastState = "idle";
@@ -606,6 +674,7 @@
   let confidenceHistory = [];
   let sessionStartTime = null;
   let timerInterval = null;
+  let routineAdvanceTimeout = null;
 
   // Angle-based rep counting
   let exercisePhase = "idle"; // tracks current phase of exercise motion
@@ -1560,6 +1629,8 @@
     const summary = document.getElementById("performanceSummary");
     const finalScore = document.getElementById("finalScore");
     const details = document.getElementById("performanceDetails");
+    const autoAdvanceNote = document.getElementById("autoAdvanceNote");
+    const nextExerciseBtn = document.getElementById("nextExerciseBtn");
 
     const avgConf =
       confidenceHistory.length > 0
@@ -1601,6 +1672,31 @@
           avgConf * 100,
         )}%</strong></p>
     `;
+
+    if (nextExerciseBtn) {
+      nextExerciseBtn.style.display = "inline-flex";
+    }
+
+    if (autoAdvanceNote) {
+      clearTimeout(routineAdvanceTimeout);
+      autoAdvanceNote.style.display = "none";
+
+      if (isCustomRoutine && nextExerciseUrl) {
+        if (completionPct === 100) {
+          autoAdvanceNote.textContent = `Moving to exercise ${currentStep + 1} of ${totalSteps} in 3 seconds...`;
+          autoAdvanceNote.style.display = "block";
+          routineAdvanceTimeout = setTimeout(() => {
+            window.location.href = nextExerciseUrl;
+          }, 3000);
+        } else {
+          autoAdvanceNote.textContent = `Continue to exercise ${currentStep + 1} whenever you are ready.`;
+          autoAdvanceNote.style.display = "block";
+        }
+      } else if (isCustomRoutine) {
+        autoAdvanceNote.textContent = "Routine complete. You can return to your routine list now.";
+        autoAdvanceNote.style.display = "block";
+      }
+    }
 
     summary.style.display = "block";
     document.querySelector(".video-container").style.display = "none";

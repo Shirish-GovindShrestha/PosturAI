@@ -5,9 +5,10 @@ from django.contrib import messages
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.conf import settings
+from django.urls import reverse
 import json
 import requests
-from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine
+from core.models import Patient, Therapist, AssignedTask, Exercise, TaskExercise, CustomRoutine, CustomRoutineExercise
 
 User = get_user_model()
 
@@ -255,7 +256,7 @@ def routine_list(request):
     completed = tasks.filter(status='completed').count() if tasks else 0
 
     # Custom routines
-    custom_routines = CustomRoutine.objects.filter(patient=patient)
+    custom_routines = CustomRoutine.objects.filter(patient=patient).prefetch_related('routine_exercises__exercise')
 
     context = {
         'tasks': tasks,
@@ -294,10 +295,23 @@ def create_custom_routine(request):
             name=name,
             description=description,
         )
-        for eid in selected_exercises:
+        for sort_order, eid in enumerate(selected_exercises, start=1):
             try:
                 exercise = Exercise.objects.get(exercise_id=eid)
-                routine.exercises.add(exercise)
+                reps = request.POST.get(f'reps_{eid}', 10)
+                try:
+                    reps = int(reps)
+                    if reps < 1:
+                        reps = 10
+                except (ValueError, TypeError):
+                    reps = 10
+
+                CustomRoutineExercise.objects.create(
+                    routine=routine,
+                    exercise=exercise,
+                    assigned_reps=reps,
+                    sort_order=sort_order,
+                )
             except Exercise.DoesNotExist:
                 pass
 
@@ -338,6 +352,50 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
     exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
     assigned_reps = 10  # default
     task_exercise = None
+    routine = None
+    routine_items = []
+    current_step = None
+    total_steps = 0
+    next_exercise_url = ''
+    return_url = reverse('exercises')
+    try_again_url = request.get_full_path()
+
+    routine_id = request.GET.get('routine')
+    if routine_id and not task_exercise_id:
+        patient = get_object_or_404(Patient, patient_id=request.user)
+        routine = get_object_or_404(
+            CustomRoutine.objects.filter(patient=patient).prefetch_related('routine_exercises__exercise'),
+            routine_id=routine_id,
+        )
+        routine_items = list(routine.routine_exercises.select_related('exercise').all())
+        total_steps = len(routine_items)
+
+        if not routine_items:
+            messages.error(request, 'This routine has no exercises yet.')
+            return redirect('routine_list')
+
+        try:
+            requested_step = int(request.GET.get('step', '1'))
+        except ValueError:
+            requested_step = 1
+
+        current_step = max(1, min(requested_step, total_steps))
+        current_item = routine_items[current_step - 1]
+        if current_item.exercise.exercise_id != exercise_id:
+            return redirect(
+                f"{reverse('perform_exercise', args=[current_item.exercise.exercise_id])}?routine={routine.routine_id}&step={current_step}"
+            )
+
+        exercise = current_item.exercise
+        assigned_reps = current_item.assigned_reps
+        return_url = reverse('routine_list')
+        try_again_url = f"{reverse('perform_exercise', args=[exercise.exercise_id])}?routine={routine.routine_id}&step={current_step}"
+        if current_step < total_steps:
+            next_item = routine_items[current_step]
+            next_exercise_url = (
+                f"{reverse('perform_exercise', args=[next_item.exercise.exercise_id])}"
+                f"?routine={routine.routine_id}&step={current_step + 1}"
+            )
 
     if task_exercise_id:
         task_exercise = TaskExercise.objects.filter(id=task_exercise_id, exercise_id=exercise).first()
@@ -348,6 +406,14 @@ def perform_exercise(request, exercise_id, task_exercise_id=None):
         'exercise': exercise,
         'assigned_reps': assigned_reps,
         'task_exercise_id': task_exercise_id,
+        'is_custom_routine': routine is not None,
+        'routine': routine,
+        'routine_items': routine_items,
+        'current_step': current_step,
+        'total_steps': total_steps,
+        'next_exercise_url': next_exercise_url,
+        'return_url': return_url,
+        'try_again_url': try_again_url,
     }
     return render(request, 'dashboard/perform_exercise.html', context)
 
