@@ -116,6 +116,58 @@
       </div>
     </div>
 
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Workload & Outcomes</h2>
+      </div>
+      <div class="metric-chip-grid">
+        <div class="metric-chip">
+          <span class="metric-chip-label">Completion Rate</span>
+          <span class="metric-chip-value">{{ completion_rate }}%</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-chip-label">Active (30d)</span>
+          <span class="metric-chip-value">{{ active_patients_last_30d }}</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-chip-label">Stale Pending</span>
+          <span class="metric-chip-value">{{ stale_pending_patients }}</span>
+        </div>
+      </div>
+      <div class="status-breakdown-list">
+        {% for item in status_breakdown %}
+        <div class="status-breakdown-item">
+          <div class="status-breakdown-meta">
+            <span>{{ item.label }}</span>
+            <span>{{ item.count }} ({{ item.pct }}%)</span>
+          </div>
+          <div class="status-breakdown-track">
+            <span class="status-breakdown-fill" style="width: {{ item.pct }}%"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>7-Day Assignment Trend</h2>
+      </div>
+      <div class="mini-chart-bars">
+        {% for day in weekly_assignments %}
+        <div class="mini-chart-bar-col" title="{{ day.label }}: {{ day.count }} tasks">
+          {% if weekly_max_count %}
+          <span class="mini-chart-bar" style="height: {% widthratio day.count weekly_max_count 100 %}%"></span>
+          {% else %}
+          <span class="mini-chart-bar" style="height: 4%"></span>
+          {% endif %}
+          <span class="mini-chart-label">{{ day.label }}</span>
+          <span class="mini-chart-value">{{ day.count }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
     <!-- Patients List -->
     <div class="dash-card">
       <div class="dash-card-header">
@@ -187,6 +239,29 @@
       </div>
     </div>
 
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Top Prescribed Exercises</h2>
+      </div>
+      {% if top_exercises %}
+      <div class="top-exercise-list">
+        {% for exercise in top_exercises %}
+        <div class="top-exercise-item">
+          <div class="top-exercise-meta">
+            <span class="top-exercise-name">{{ exercise.name }}</span>
+            <span class="top-exercise-stats">{{ exercise.assignment_count }} assignments · {{ exercise.rep_completion_rate }}% reps completed</span>
+          </div>
+          <div class="top-exercise-track">
+            <span class="top-exercise-fill" style="width: {{ exercise.bar_pct }}%"></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="muted-meta m-0">No exercise data yet.</p>
+      {% endif %}
+    </div>
+
     <!-- Recent Activity -->
     <div class="dash-card">
       <div class="dash-card-header">
@@ -227,6 +302,38 @@
         <h3>No recent activity</h3>
         <p>Assign exercises to your patients to see activity here.</p>
       </div>
+      {% endif %}
+    </div>
+
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Patient Task Load</h2>
+      </div>
+      {% if patient_workload %}
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Pending</th>
+              <th>In Progress</th>
+              <th>Completed</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in patient_workload %}
+            <tr>
+              <td>{{ p.patient_id.name }}</td>
+              <td>{{ p.pending_count }}</td>
+              <td>{{ p.in_progress_count }}</td>
+              <td>{{ p.completed_count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="muted-meta m-0">No patient task load to display yet.</p>
       {% endif %}
     </div>
 

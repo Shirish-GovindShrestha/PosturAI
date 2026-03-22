@@ -10,8 +10,10 @@ from django.http import FileResponse, Http404, JsonResponse, HttpResponse
 from django.views.decorators.http import require_POST
 from django.conf import settings
 from django.urls import reverse
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.db import transaction
+from django.utils import timezone
+from datetime import timedelta
 import json
 import requests
 from core.models import (
@@ -383,6 +385,79 @@ def therapist_dashboard(request):
         pending_tasks = all_tasks.filter(status='pending').count()
         completed_tasks = all_tasks.filter(status='completed').count()
         in_progress_tasks = all_tasks.filter(status='in_progress').count()
+
+        completion_rate = round((completed_tasks / total_tasks) * 100) if total_tasks else 0
+
+        today = timezone.localdate()
+        recent_window_start = today - timedelta(days=29)
+        active_patients_last_30d = patients.filter(
+            assigned_tasks__assigned_date__date__gte=recent_window_start
+        ).distinct().count()
+        stale_pending_patients = patients.filter(
+            assigned_tasks__status='pending',
+            assigned_tasks__assigned_date__date__lte=today - timedelta(days=7),
+        ).distinct().count()
+
+        # Build a 7-day assignments trend for compact bar chart rendering.
+        weekly_assignments = []
+        for day_offset in range(6, -1, -1):
+            day = today - timedelta(days=day_offset)
+            count = all_tasks.filter(assigned_date__date=day).count()
+            weekly_assignments.append(
+                {
+                    'label': day.strftime('%a'),
+                    'count': count,
+                }
+            )
+        weekly_max_count = max([item['count'] for item in weekly_assignments], default=0)
+
+        top_exercise_rows = list(
+            TaskExercise.objects.filter(task_id__patient_id__in=patients)
+            .values('exercise_id__name')
+            .annotate(
+                assignment_count=Count('id'),
+                total_assigned_reps=Sum('assigned_reps'),
+                total_completed_reps=Sum('reps_completed'),
+            )
+            .order_by('-assignment_count', 'exercise_id__name')[:5]
+        )
+        top_exercise_max = max([row['assignment_count'] for row in top_exercise_rows], default=0)
+        top_exercises = []
+        for row in top_exercise_rows:
+            total_assigned_reps = row.get('total_assigned_reps') or 0
+            total_completed_reps = row.get('total_completed_reps') or 0
+            rep_completion_rate = (
+                round((total_completed_reps / total_assigned_reps) * 100)
+                if total_assigned_reps
+                else 0
+            )
+            top_exercises.append(
+                {
+                    'name': row['exercise_id__name'],
+                    'assignment_count': row['assignment_count'],
+                    'bar_pct': round((row['assignment_count'] / top_exercise_max) * 100)
+                    if top_exercise_max
+                    else 0,
+                    'rep_completion_rate': rep_completion_rate,
+                }
+            )
+
+        patient_workload = list(
+            patients.annotate(
+                pending_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='pending')),
+                in_progress_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='in_progress')),
+                completed_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='completed')),
+            )
+            .order_by('-in_progress_count', '-pending_count', 'patient_id__name')[:5]
+        )
+
+        status_breakdown = [
+            {'label': 'Completed', 'count': completed_tasks},
+            {'label': 'In Progress', 'count': in_progress_tasks},
+            {'label': 'Pending', 'count': pending_tasks},
+        ]
+        for item in status_breakdown:
+            item['pct'] = round((item['count'] / total_tasks) * 100) if total_tasks else 0
         
         # Get recent tasks
         recent_tasks = all_tasks.order_by('-assigned_date')[:5]
@@ -397,6 +472,26 @@ def therapist_dashboard(request):
         completed_tasks = 0
         in_progress_tasks = 0
         recent_tasks = []
+        completion_rate = 0
+        active_patients_last_30d = 0
+        stale_pending_patients = 0
+        weekly_assignments = [
+            {'label': 'Mon', 'count': 0},
+            {'label': 'Tue', 'count': 0},
+            {'label': 'Wed', 'count': 0},
+            {'label': 'Thu', 'count': 0},
+            {'label': 'Fri', 'count': 0},
+            {'label': 'Sat', 'count': 0},
+            {'label': 'Sun', 'count': 0},
+        ]
+        weekly_max_count = 0
+        top_exercises = []
+        patient_workload = []
+        status_breakdown = [
+            {'label': 'Completed', 'count': 0, 'pct': 0},
+            {'label': 'In Progress', 'count': 0, 'pct': 0},
+            {'label': 'Pending', 'count': 0, 'pct': 0},
+        ]
     
     context = {
         'user': user,
@@ -407,6 +502,14 @@ def therapist_dashboard(request):
         'pending_tasks': pending_tasks,
         'completed_tasks': completed_tasks,
         'in_progress_tasks': in_progress_tasks,
+        'completion_rate': completion_rate,
+        'active_patients_last_30d': active_patients_last_30d,
+        'stale_pending_patients': stale_pending_patients,
+        'weekly_assignments': weekly_assignments,
+        'weekly_max_count': weekly_max_count,
+        'top_exercises': top_exercises,
+        'patient_workload': patient_workload,
+        'status_breakdown': status_breakdown,
         'recent_tasks': recent_tasks,
     }
     return render(request, 'dashboard/therapist_dashboard.html', context)
