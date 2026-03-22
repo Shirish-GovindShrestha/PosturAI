@@ -435,8 +435,17 @@
 
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0">
-    <h1>
-      {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack" %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %} {{ exercise.name }}
+    <h1 class="exercise-title-row">
+      {% if exercise.name == "Squat" %}
+      <img src="{% static 'images/stickers/squat-sticker.svg' %}" alt="Squat sticker" class="exercise-sticker exercise-sticker-title" />
+      {% elif exercise.name == "Jumping Jack" %}
+      <img src="{% static 'images/stickers/jumping-jack-sticker.svg' %}" alt="Jumping Jack sticker" class="exercise-sticker exercise-sticker-title" />
+      {% elif exercise.name == "Push Up" %}
+      <img src="{% static 'images/stickers/push-up-sticker.svg' %}" alt="Push Up sticker" class="exercise-sticker exercise-sticker-title" />
+      {% else %}
+      <img src="{% static 'images/stickers/general-exercise-sticker.svg' %}" alt="Exercise sticker" class="exercise-sticker exercise-sticker-title" />
+      {% endif %}
+      <span>{{ exercise.name }}</span>
     </h1>
     <p>
       {% if is_custom_routine %}
@@ -451,7 +460,7 @@
 {% if is_custom_routine %}
 <div class="card routine-progress-card">
   <div class="card-header">
-    <h2 class="card-title">📋 Routine Progress</h2>
+    <h2 class="card-title">Routine Progress</h2>
   </div>
   <p style="margin: 0; color: var(--gray-600);">
     {{ routine.name }} includes {{ total_steps }} exercise{{ total_steps|pluralize }} and {{ routine.total_assigned_reps }} total reps.
@@ -472,13 +481,17 @@
       <video id="videoElement" playsinline></video>
       <canvas id="canvasElement"></canvas>
       <div class="camera-placeholder" id="cameraPlaceholder">
-        <div style="font-size: 4rem; margin-bottom: 1rem">📹</div>
+        <div class="camera-placeholder-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2"></rect><path d="M16 10l5-3v10l-5-3z"></path></svg>
+        </div>
         <h3 style="margin-bottom: 0.5rem">Camera Not Started</h3>
         <p style="opacity: 0.7; font-size: 0.9rem">
           Click "Start Camera" below to begin
         </p>
       </div>
-      <button class="fullscreen-btn" id="fullscreenBtn" title="Fullscreen">⛶</button>
+      <button class="fullscreen-btn" id="fullscreenBtn" title="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5"></path><path d="M21 8V3h-5"></path><path d="M16 21h5v-5"></path><path d="M3 16v5h5"></path></svg>
+      </button>
       <div class="fullscreen-overlay" id="fullscreenOverlay">
         <div class="fs-stat">
           <div class="fs-stat-value" id="fsReps">--</div>
@@ -518,14 +531,14 @@
 
       <div class="controls-row">
         <button class="btn btn-primary" id="startBtn" disabled>
-          ▶️ Start Camera
+          Start Camera
         </button>
-        <button class="btn btn-secondary" id="stopBtn" disabled>⏹️ Stop</button>
+        <button class="btn btn-secondary" id="stopBtn" disabled>Stop</button>
       </div>
     </div>
 
     <div class="performance-summary" id="performanceSummary">
-      <h3>Session Complete! 🎉</h3>
+      <h3>Session Complete</h3>
       <div class="performance-score" id="finalScore">--</div>
       <div class="performance-details" id="performanceDetails"></div>
       <p id="autoAdvanceNote" style="display: none; margin-top: 1rem; font-weight: 600;"></p>
@@ -548,7 +561,7 @@
   <div class="exercise-sidebar">
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">⚙️ Settings</h2>
+        <h2 class="card-title">Settings</h2>
       </div>
       <div class="settings-group">
         <label>Confidence Threshold</label>
@@ -573,7 +586,7 @@
 
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">🎯 Live Predictions</h2>
+        <h2 class="card-title">Live Predictions</h2>
       </div>
       <div class="probability-chart" id="probabilityChart">
         <div class="loading-spinner">
@@ -587,7 +600,7 @@
 
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">💡 Tips</h2>
+        <h2 class="card-title">Tips</h2>
       </div>
       <ul
         style="
@@ -692,6 +705,8 @@
   // Per-rep form quality tracking
   let currentRepFormScore = 1.0; // 1.0 = perfect, 0.0 = terrible
   let badFormCount = 0; // consecutive bad reps
+  let repFrameSamples = 0; // how many frames contributed to current rep score
+  let visibilityFailStreak = 0; // avoid rejecting reps due to a single brief visibility flicker
 
   // Prediction smoothing
   let predictionHistory = [];
@@ -729,12 +744,22 @@
 
   function getBadRepThreshold() {
     const value = Number(getFeedbackConfig().bad_rep_threshold);
-    return Number.isFinite(value) ? value : 0.4;
+    return Number.isFinite(value) ? value : 0.25;
   }
 
   function getRepCooldownMs() {
     const value = Number(getRepCounterConfig().cooldown_ms);
     return Number.isFinite(value) && value > 0 ? value : 800;
+  }
+
+  function getVisibilityGraceFrames() {
+    const value = Number(getFeedbackConfig().visibility_grace_frames);
+    return Number.isFinite(value) && value >= 0 ? Math.floor(value) : 8;
+  }
+
+  function resetRepFormTracking() {
+    currentRepFormScore = 1.0;
+    repFrameSamples = 0;
   }
 
   function getSmoothedPrediction(probabilities) {
@@ -1028,7 +1053,7 @@
 
   /* ── Strip emoji from text for voice ── */
   function stripEmoji(str) {
-    return str.replace(/[\u{1F300}-\u{1FAD6}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{2702}-\u{27B0}\u{2B05}-\u{2B07}\u{2934}-\u{2935}\u{25AA}-\u{25FE}\u{2B1B}-\u{2B1C}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}⬆⬇✅❌⭐️🔻]+/gu, '').trim();
+    return str.replace(/[\u{1F300}-\u{1FAD6}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{2702}-\u{27B0}\u{2B05}-\u{2B07}\u{2934}-\u{2935}\u{25AA}-\u{25FE}\u{2B1B}-\u{2B1C}\u{23CF}\u{23E9}-\u{23F3}\u{23F8}-\u{23FA}]+/gu, '').trim();
   }
 
   /* ── Speak a message using TTS ── */
@@ -1110,21 +1135,21 @@
     const progress = repsCompleted / assignedReps;
 
     const messages = [
-      { key: 'oneThird',   threshold: 1/3, emoji: '💪', text: 'Great start! Keep it up!' },
-      { key: 'half',       threshold: 1/2, emoji: '🔥', text: 'Halfway there! You\'re crushing it!' },
-      { key: 'twoThirds',  threshold: 2/3, emoji: '🚀', text: 'Almost done! Stay strong!' },
+      { key: 'oneThird',   threshold: 1/3, text: 'Great start! Keep it up!' },
+      { key: 'half',       threshold: 1/2, text: 'Halfway there! You\'re crushing it!' },
+      { key: 'twoThirds',  threshold: 2/3, text: 'Almost done! Stay strong!' },
     ];
 
     for (const m of messages) {
       if (progress >= m.threshold && !encouragementShown[m.key]) {
         encouragementShown[m.key] = true;
-        showEncouragement(m.emoji, m.text);
+        showEncouragement(m.text);
         break;
       }
     }
   }
 
-  function showEncouragement(emoji, text) {
+  function showEncouragement(text) {
     speakFeedback(text);
   }
 
@@ -1232,6 +1257,13 @@
       const result = evaluateFormCheck(check);
       if (!result.failed) continue;
 
+      if (check.type === 'visibility_min') {
+        visibilityFailStreak += 1;
+        if (visibilityFailStreak <= getVisibilityGraceFrames()) {
+          continue;
+        }
+      }
+
       if (check.message) {
         showFormFeedback(check.message, 'warning');
       }
@@ -1242,9 +1274,15 @@
       }
     }
 
-    // Track worst form score during current rep
+    if (frameScore >= 1.0) {
+      visibilityFailStreak = 0;
+    }
+
+    // Track averaged form score during current rep (more tolerant than worst-frame scoring).
     if (exercisePhase === 'down' || exercisePhase === 'up') {
-      currentRepFormScore = Math.min(currentRepFormScore, frameScore);
+      const nextSamples = repFrameSamples + 1;
+      currentRepFormScore = ((currentRepFormScore * repFrameSamples) + frameScore) / nextSamples;
+      repFrameSamples = nextSamples;
     }
 
     return frameScore;
@@ -1262,13 +1300,13 @@
       badFormCount++;
       // Don't count the rep — tell user to fix form
       speakFeedback('That rep didn\'t count. Focus on your form.');
-      currentRepFormScore = 1.0; // reset for next attempt
+      resetRepFormTracking();
       return;
     }
 
     // Good enough form — count the rep
     badFormCount = 0;
-    currentRepFormScore = 1.0; // reset for next rep
+    resetRepFormTracking();
 
     repsRemaining--;
     repsCompleted++;
@@ -1364,7 +1402,7 @@
       if ((exercisePhase === 'idle' || exercisePhase === restPhase) && classifierGate && gatesPass) {
         if (evaluateOperator(metricValue, enterActive.operator, enterActive.threshold)) {
           exercisePhase = activePhase;
-          currentRepFormScore = 1.0;
+          resetRepFormTracking();
         }
       } else if (exercisePhase === activePhase) {
         if (evaluateOperator(metricValue, returnRest.operator, returnRest.threshold)) {
@@ -1488,7 +1526,7 @@
 
       item.innerHTML = `
             <div class="prob-label">
-                <span>${isTarget ? "🎯 " : ""}${
+                <span>${isTarget ? "Target: " : ""}${
                   CONFIG.EXERCISE_CLASSES[idx]
                 }</span>
                 <span>${(prob * 100).toFixed(1)}%</span>
@@ -1659,22 +1697,17 @@
     const score = Math.min(100, Math.round(repsCompleted * 10 + avgConf * 50));
 
     const completionPct = assignedReps > 0 ? Math.round((repsCompleted / assignedReps) * 100) : 0;
-    let summaryEmoji = '🎉';
     let summaryMessage = 'Great job!';
     if (completionPct === 100) {
-      summaryEmoji = '🏆';
       summaryMessage = 'Perfect! All reps completed!';
     } else if (completionPct >= 50) {
-      summaryEmoji = '👏';
       summaryMessage = 'Good effort! Keep practicing!';
     } else {
-      summaryEmoji = '💪';
       summaryMessage = 'Keep going, you\'ll get there!';
     }
 
     finalScore.textContent = score + "%";
     details.innerHTML = `
-        <p style="font-size:1.5rem; margin-bottom:0.5rem">${summaryEmoji}</p>
         <p style="font-size:1.1rem; font-weight:600; margin-bottom:0.75rem">${summaryMessage}</p>
         <p><strong>${repsCompleted}</strong> of <strong>${assignedReps}</strong> reps completed (${completionPct}%)</p>
         <p>Session time: <strong>${mins}:${secs

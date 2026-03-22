@@ -18,7 +18,9 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--primary-100)">👤</span>
+      <span class="icon" style="background: var(--primary-100)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path><circle cx="10" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+      </span>
       Patient Information
     </h2>
   </div>
@@ -53,7 +55,9 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--primary-100)">🧾</span>
+      <span class="icon" style="background: var(--primary-100)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg>
+      </span>
       Medical Reports
     </h2>
   </div>
@@ -93,7 +97,9 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <div class="empty-state-icon">🧾</div>
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg>
+    </div>
     <h3>No medical reports shared yet</h3>
     <p>This section will populate when the patient uploads PDF or image reports.</p>
   </div>
@@ -104,7 +110,9 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--success-light)">➕</span>
+      <span class="icon" style="background: var(--success-light)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+      </span>
       Assign New Task
     </h2>
   </div>
@@ -130,10 +138,14 @@
         />
         <div class="exercise-content">
           <div class="exercise-icon">
-            {% if exercise.name == "Squat" %}🏋️
-            {% elif exercise.name == "Jumping Jack" %}🤸
-            {% elif exercise.name == "Push Up" %}💪
-            {% else %}🏃
+            {% if exercise.name == "Squat" %}
+            <img src="{% static 'images/stickers/squat-sticker.svg' %}" alt="Squat sticker" class="exercise-sticker exercise-sticker-md" />
+            {% elif exercise.name == "Jumping Jack" %}
+            <img src="{% static 'images/stickers/jumping-jack-sticker.svg' %}" alt="Jumping Jack sticker" class="exercise-sticker exercise-sticker-md" />
+            {% elif exercise.name == "Push Up" %}
+            <img src="{% static 'images/stickers/push-up-sticker.svg' %}" alt="Push Up sticker" class="exercise-sticker exercise-sticker-md" />
+            {% else %}
+            <img src="{% static 'images/stickers/general-exercise-sticker.svg' %}" alt="Exercise sticker" class="exercise-sticker exercise-sticker-md" />
             {% endif %}
           </div>
           <h3>{{ exercise.name }}</h3>
@@ -178,7 +190,7 @@
 
     <div style="display: flex; gap: 1rem; margin-top: 1.5rem">
       <button type="submit" class="btn btn-primary">
-        ✓ Assign Selected Exercises
+        Assign Selected Exercises
       </button>
     </div>
   </form>
@@ -188,7 +200,9 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--warning-light)">📋</span>
+      <span class="icon" style="background: var(--warning-light)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg>
+      </span>
       Task History
     </h2>
   </div>
@@ -228,7 +242,9 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <div class="empty-state-icon">📋</div>
+    <div class="empty-state-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg>
+    </div>
     <h3>No tasks assigned yet</h3>
     <p>Use the form above to assign exercises to this patient.</p>
   </div>

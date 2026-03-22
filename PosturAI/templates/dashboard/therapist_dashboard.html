@@ -4,6 +4,7 @@
 {% block title %}Dashboard - PosturAI{% endblock %}
 
 {% block content %}
+<section class="dashboard-shell">
 <!-- Dashboard Header -->
 <div class="dash-top-bar">
   <div class="dash-greeting">
@@ -23,8 +24,13 @@
         <span class="stat-label">Total Patients</span>
         <span class="stat-value">{{ patient_count }}</span>
       </div>
-      <div class="stat-icon-circle green">
-        <span>&#128101;</span>
+      <div class="stat-icon-circle green" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path>
+          <circle cx="10" cy="7" r="4"></circle>
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
       </div>
     </div>
   </div>
@@ -35,8 +41,11 @@
         <span class="stat-label">Completed Tasks</span>
         <span class="stat-value">{{ completed_tasks }}</span>
       </div>
-      <div class="stat-icon-circle blue">
-        <span>&#9989;</span>
+      <div class="stat-icon-circle blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 12l2 2 4-4"></path>
+          <circle cx="12" cy="12" r="9"></circle>
+        </svg>
       </div>
     </div>
   </div>
@@ -47,8 +56,11 @@
         <span class="stat-label">In Progress</span>
         <span class="stat-value">{{ in_progress_tasks }}</span>
       </div>
-      <div class="stat-icon-circle orange">
-        <span>&#9203;</span>
+      <div class="stat-icon-circle orange" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v5l3 2"></path>
+        </svg>
       </div>
     </div>
   </div>
@@ -59,8 +71,12 @@
         <span class="stat-label">Pending Tasks</span>
         <span class="stat-value">{{ pending_tasks }}</span>
       </div>
-      <div class="stat-icon-circle red">
-        <span>&#128203;</span>
+      <div class="stat-icon-circle red" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+          <path d="M9 12h6M9 16h6"></path>
+        </svg>
       </div>
     </div>
   </div>
@@ -123,8 +139,15 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="empty-state" style="padding: 2rem">
-        <div class="empty-state-icon">&#128101;</div>
+      <div class="empty-state empty-state-spacious">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path>
+            <circle cx="10" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+        </div>
         <h3>No patients yet</h3>
         <p>Go to the patients page to add patients.</p>
         <a href="{% url 'patient_list' %}" class="btn btn-primary btn-sm mt-2">Find Patients</a>
@@ -143,11 +166,22 @@
       </div>
       <div class="quick-actions-grid">
         <a href="{% url 'patient_list' %}" class="quick-action-item">
-          <span class="quick-action-icon green">&#128101;</span>
+          <span class="quick-action-icon green" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"></path>
+              <circle cx="10" cy="7" r="4"></circle>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
           <span>Manage Patients</span>
         </a>
         <a href="{% url 'exercises' %}" class="quick-action-item">
-          <span class="quick-action-icon blue">&#127947;</span>
+          <span class="quick-action-icon blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8h3M15 8h3M9 6v4M15 6v4M7 8v8a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V8"></path>
+            </svg>
+          </span>
           <span>View Exercises</span>
         </a>
       </div>
@@ -182,8 +216,14 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="empty-state" style="padding: 2rem">
-        <div class="empty-state-icon">&#128203;</div>
+      <div class="empty-state empty-state-spacious">
+        <div class="empty-state-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="3" width="6" height="4" rx="1"></rect>
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path>
+            <path d="M9 12h6M9 16h6"></path>
+          </svg>
+        </div>
         <h3>No recent activity</h3>
         <p>Assign exercises to your patients to see activity here.</p>
       </div>
@@ -197,7 +237,16 @@
       </div>
       <div class="account-status-content">
         <div class="account-status-badge {% if therapist.verification_status == 'verified' %}verified{% else %}pending{% endif %}">
-          {% if therapist.verification_status == 'verified' %}&#127941;{% else %}&#9203;{% endif %}
+          {% if therapist.verification_status == 'verified' %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.2-4.8-2.5-4.8 2.5.9-5.2-3.8-3.7 5.3-.8L12 3z"></path>
+          </svg>
+          {% else %}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          {% endif %}
           {{ therapist.verification_status|title }}
         </div>
         {% if therapist.specialization %}
@@ -211,5 +260,7 @@
 
   </div>
 </div>
+
+</section>
 
 {% endblock %}

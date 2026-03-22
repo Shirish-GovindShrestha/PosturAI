@@ -25,8 +25,16 @@
   {% for exercise in exercises %}
   <div class="feature-card" style="text-align: left">
     <div style="display: flex; align-items: flex-start; gap: 1rem">
-      <div class="feature-icon" style="flex-shrink: 0; width: 56px; height: 56px; margin: 0">
-        {% if exercise.name == "Squat" %}&#127947;{% elif exercise.name == "Jumping Jack" %}&#129336;{% elif exercise.name == "Push Up" %}&#128170;{% else %}&#127939;{% endif %}
+      <div class="feature-icon" style="flex-shrink: 0; width: 56px; height: 56px; margin: 0" aria-hidden="true">
+        {% if exercise.name == "Squat" %}
+        <img src="{% static 'images/stickers/squat-sticker.svg' %}" alt="Squat sticker" class="exercise-sticker exercise-sticker-lg" />
+        {% elif exercise.name == "Jumping Jack" %}
+        <img src="{% static 'images/stickers/jumping-jack-sticker.svg' %}" alt="Jumping Jack sticker" class="exercise-sticker exercise-sticker-lg" />
+        {% elif exercise.name == "Push Up" %}
+        <img src="{% static 'images/stickers/push-up-sticker.svg' %}" alt="Push Up sticker" class="exercise-sticker exercise-sticker-lg" />
+        {% else %}
+        <img src="{% static 'images/stickers/general-exercise-sticker.svg' %}" alt="Exercise sticker" class="exercise-sticker exercise-sticker-lg" />
+        {% endif %}
       </div>
       <div style="flex: 1">
         <h3 style="margin-bottom: 0.5rem">{{ exercise.name }}</h3>
@@ -39,7 +47,7 @@
         </p>
         {% if user.user_type == 'patient' %}
         <a href="{% url 'perform_exercise' exercise.exercise_id %}" class="btn btn-primary btn-sm" style="margin-top: 0.75rem">
-          &#128249; Perform Exercise
+          Perform Exercise
         </a>
         {% endif %}
       </div>
@@ -50,7 +58,7 @@
 {% else %}
 <div class="card">
   <div class="empty-state">
-    <div class="empty-state-icon">&#128170;</div>
+    <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h16"></path><path d="M7 14v3"></path><path d="M17 14v3"></path><path d="M10 14l2-3 2 3"></path></svg></div>
     <h3>No exercises available</h3>
     <p>Exercises will be added by administrators.</p>
   </div>
@@ -61,25 +69,25 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--primary-100)">&#128161;</span>
+      <span class="icon" style="background: var(--primary-100)" aria-hidden="true"><svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.74c.6.42 1 .97 1.17 1.66L9.3 17h5.4l.13-.6c.17-.69.57-1.24 1.17-1.66A7 7 0 0 0 12 2z"></path></svg></span>
       Tips for Success
     </h2>
   </div>
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; padding: 0.5rem;">
     <div>
-      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">&#127919; Consistency is Key</h4>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">Consistency is Key</h4>
       <p style="color: var(--gray-500); font-size: 0.875rem">
         Try to complete your assigned exercises at the same time each day for best results.
       </p>
     </div>
     <div>
-      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">&#128249; Proper Form</h4>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">Proper Form</h4>
       <p style="color: var(--gray-500); font-size: 0.875rem">
         Focus on maintaining proper form rather than speed. Quality over quantity!
       </p>
     </div>
     <div>
-      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">&#128172; Communicate</h4>
+      <h4 style="color: var(--gray-800); margin-bottom: 0.5rem">Communicate</h4>
       <p style="color: var(--gray-500); font-size: 0.875rem">
         If any exercise causes pain or discomfort, let your therapist know immediately.
       </p>

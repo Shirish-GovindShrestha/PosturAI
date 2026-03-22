@@ -12,7 +12,11 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">
-      <span class="icon" style="background: var(--primary-100)">⭐</span>
+      <span class="icon" style="background: var(--primary-100)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3l2.4 4.8 5.3.8-3.8 3.7.9 5.2-4.8-2.5-4.8 2.5.9-5.2-3.8-3.7 5.3-.8L12 3z"></path>
+        </svg>
+      </span>
       New Routine
     </h2>
   </div>
@@ -72,9 +76,19 @@
             onchange="this.closest('label').style.borderColor = this.checked ? 'var(--primary)' : 'var(--gray-100)'; this.closest('label').style.background = this.checked ? 'var(--primary-50)' : 'transparent';"
           />
           <div style="flex: 1;">
-            <div style="font-weight: 600; color: var(--gray-800);">
-              {% if exercise.name == "Squat" %}🏋️{% elif exercise.name == "Jumping Jack" %}🤸{% elif exercise.name == "Push Up" %}💪{% else %}🏃{% endif %}
-              {{ exercise.name }}
+            <div style="font-weight: 600; color: var(--gray-800); display: flex; align-items: center; gap: 0.5rem;">
+              <span class="exercise-type-icon" aria-hidden="true">
+                {% if exercise.name == "Squat" %}
+                <img src="{% static 'images/stickers/squat-sticker.svg' %}" alt="Squat sticker" class="exercise-sticker exercise-sticker-sm" />
+                {% elif exercise.name == "Jumping Jack" %}
+                <img src="{% static 'images/stickers/jumping-jack-sticker.svg' %}" alt="Jumping Jack sticker" class="exercise-sticker exercise-sticker-sm" />
+                {% elif exercise.name == "Push Up" %}
+                <img src="{% static 'images/stickers/push-up-sticker.svg' %}" alt="Push Up sticker" class="exercise-sticker exercise-sticker-sm" />
+                {% else %}
+                <img src="{% static 'images/stickers/general-exercise-sticker.svg' %}" alt="Exercise sticker" class="exercise-sticker exercise-sticker-sm" />
+                {% endif %}
+              </span>
+              <span>{{ exercise.name }}</span>
             </div>
             <div style="font-size: 0.8rem; color: var(--gray-500); margin-top: 0.15rem;">
               <span class="badge badge-{{ exercise.difficulty_level }}">{{ exercise.difficulty_level|title }}</span>

@@ -65,6 +65,28 @@
         </div>
       </nav>
       <div class="app-main">
+        <header class="app-topbar" aria-label="Dashboard top bar">
+          <div class="app-topbar-inner">
+            <div class="app-topbar-title">
+              <p class="app-topbar-eyebrow">PosturAI Workspace</p>
+              <h1>
+                {% if user.user_type == 'admin' %}
+                Admin Dashboard
+                {% elif user.user_type == 'therapist' %}
+                Therapist Dashboard
+                {% elif user.user_type == 'patient' %}
+                Patient Dashboard
+                {% else %}
+                Dashboard
+                {% endif %}
+              </h1>
+            </div>
+            <div class="app-topbar-meta" aria-label="Signed in user">
+              <span class="topbar-role">{{ user.user_type|title }}</span>
+              <span class="topbar-user">{{ user.name }}</span>
+            </div>
+          </div>
+        </header>
     {% else %}
     <nav class="navbar navbar-landing">
       <div class="nav-brand">

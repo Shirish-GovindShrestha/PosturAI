@@ -17,7 +17,7 @@
         <span class="stat-label">Pending</span>
         <span class="stat-value">{{ pending }}</span>
       </div>
-      <div class="stat-icon-circle orange"><span>&#9203;</span></div>
+      <div class="stat-icon-circle orange" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></div>
     </div>
   </div>
   <div class="stat-card stat-card-blue">
@@ -26,7 +26,7 @@
         <span class="stat-label">In Progress</span>
         <span class="stat-value">{{ in_progress }}</span>
       </div>
-      <div class="stat-icon-circle blue"><span>&#128260;</span></div>
+      <div class="stat-icon-circle blue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"></path><path d="M20 20v-6h-6"></path><path d="M20 10a8 8 0 0 0-13.66-5.66L4 6"></path><path d="M4 14a8 8 0 0 0 13.66 5.66L20 18"></path></svg></div>
     </div>
   </div>
   <div class="stat-card stat-card-green">
@@ -35,7 +35,7 @@
         <span class="stat-label">Completed</span>
         <span class="stat-value">{{ completed }}</span>
       </div>
-      <div class="stat-icon-circle green"><span>&#9989;</span></div>
+      <div class="stat-icon-circle green" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"></path><circle cx="12" cy="12" r="9"></circle></svg></div>
     </div>
   </div>
   <div class="stat-card stat-card-red">
@@ -44,7 +44,7 @@
         <span class="stat-label">Custom Routines</span>
         <span class="stat-value">{{ custom_routines|length }}</span>
       </div>
-      <div class="stat-icon-circle red"><span>&#11088;</span></div>
+      <div class="stat-icon-circle red" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg></div>
     </div>
   </div>
 </div>
@@ -85,7 +85,7 @@
             {% if task.status == 'pending' or task.status == 'in_progress' %}
               {% for te in task.task_exercises.all %}
                 <a href="{% url 'perform_exercise_task' te.exercise_id.exercise_id te.id %}" class="btn btn-primary btn-sm" style="margin: 2px 0; display: inline-block;">
-                  ▶ {{ te.exercise_id.name }} ({{ te.reps_completed }}/{{ te.assigned_reps }})
+                  Start {{ te.exercise_id.name }} ({{ te.reps_completed }}/{{ te.assigned_reps }})
                 </a>
               {% empty %}
                 <span class="btn btn-outline btn-sm" style="opacity: 0.5">No Exercises</span>
@@ -101,7 +101,7 @@
   </div>
   {% else %}
   <div class="empty-state">
-    <div class="empty-state-icon">📋</div>
+    <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="4" rx="1"></rect><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><path d="M9 12h6M9 16h6"></path></svg></div>
     <h3>No routines yet</h3>
     <p>Your therapist will assign exercises for you to complete. Check back soon!</p>
   </div>
@@ -140,12 +140,12 @@
             <div style="display: flex; gap: 0.5rem; align-items: center;">
               {% with first_item=routine.first_routine_exercise %}
                 {% if first_item %}
-                <a href="{% url 'perform_exercise' first_item.exercise.exercise_id %}?routine={{ routine.routine_id }}&step=1" class="btn btn-primary btn-sm">▶ Start</a>
+                <a href="{% url 'perform_exercise' first_item.exercise.exercise_id %}?routine={{ routine.routine_id }}&step=1" class="btn btn-primary btn-sm">Start</a>
                 {% endif %}
               {% endwith %}
               <form action="{% url 'delete_custom_routine' routine.routine_id %}" method="post" style="margin:0;" onsubmit="return confirm('Delete this routine?');">
                 {% csrf_token %}
-                <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">🗑</button>
+                <button type="submit" class="btn btn-outline btn-sm" style="color: var(--error-500, #ef4444); border-color: var(--error-500, #ef4444);">Delete</button>
               </form>
             </div>
           </td>
