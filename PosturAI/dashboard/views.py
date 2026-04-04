@@ -75,10 +75,17 @@ def _safe_parse_json(value, fallback):
     if not value:
         return fallback
     try:
-        parsed = json.loads(value)
-        return parsed
+        return json.loads(value)
     except (json.JSONDecodeError, TypeError, ValueError):
         return fallback
+
+
+def _coerce_positive_int(raw_value, default=10):
+    try:
+        parsed = int(raw_value)
+        return parsed if parsed > 0 else default
+    except (ValueError, TypeError):
+        return default
 
 
 def _get_classifier_classes():
@@ -371,127 +378,94 @@ def admin_exercise_delete(request, exercise_id):
 def therapist_dashboard(request):
     """Dashboard for therapists"""
     user = request.user
-    
-    try:
-        therapist = Therapist.objects.get(therapist_id=user)
-        patients = Patient.objects.filter(therapist_id=therapist)
-        if _is_demo_therapist(therapist):
-            patients = patients.filter(patient_id__email=DEMO_PATIENT_EMAIL)
-        patient_count = patients.count()
-        
-        # Get all tasks for this therapist's patients
-        all_tasks = AssignedTask.objects.filter(patient_id__in=patients)
-        total_tasks = all_tasks.count()
-        pending_tasks = all_tasks.filter(status='pending').count()
-        completed_tasks = all_tasks.filter(status='completed').count()
-        in_progress_tasks = all_tasks.filter(status='in_progress').count()
+    therapist, _ = Therapist.objects.get_or_create(therapist_id=user)
+    patients = Patient.objects.filter(therapist_id=therapist)
+    if _is_demo_therapist(therapist):
+        patients = patients.filter(patient_id__email=DEMO_PATIENT_EMAIL)
+    patient_count = patients.count()
 
-        completion_rate = round((completed_tasks / total_tasks) * 100) if total_tasks else 0
+    # Get all tasks for this therapist's patients
+    all_tasks = AssignedTask.objects.filter(patient_id__in=patients)
+    total_tasks = all_tasks.count()
+    pending_tasks = all_tasks.filter(status='pending').count()
+    completed_tasks = all_tasks.filter(status='completed').count()
+    in_progress_tasks = all_tasks.filter(status='in_progress').count()
 
-        today = timezone.localdate()
-        recent_window_start = today - timedelta(days=29)
-        active_patients_last_30d = patients.filter(
-            assigned_tasks__assigned_date__date__gte=recent_window_start
-        ).distinct().count()
-        stale_pending_patients = patients.filter(
-            assigned_tasks__status='pending',
-            assigned_tasks__assigned_date__date__lte=today - timedelta(days=7),
-        ).distinct().count()
+    completion_rate = round((completed_tasks / total_tasks) * 100) if total_tasks else 0
 
-        # Build a 7-day assignments trend for compact bar chart rendering.
-        weekly_assignments = []
-        for day_offset in range(6, -1, -1):
-            day = today - timedelta(days=day_offset)
-            count = all_tasks.filter(assigned_date__date=day).count()
-            weekly_assignments.append(
-                {
-                    'label': day.strftime('%a'),
-                    'count': count,
-                }
-            )
-        weekly_max_count = max([item['count'] for item in weekly_assignments], default=0)
+    today = timezone.localdate()
+    recent_window_start = today - timedelta(days=29)
+    active_patients_last_30d = patients.filter(
+        assigned_tasks__assigned_date__date__gte=recent_window_start
+    ).distinct().count()
+    stale_pending_patients = patients.filter(
+        assigned_tasks__status='pending',
+        assigned_tasks__assigned_date__date__lte=today - timedelta(days=7),
+    ).distinct().count()
 
-        top_exercise_rows = list(
-            TaskExercise.objects.filter(task_id__patient_id__in=patients)
-            .values('exercise_id__name')
-            .annotate(
-                assignment_count=Count('id'),
-                total_assigned_reps=Sum('assigned_reps'),
-                total_completed_reps=Sum('reps_completed'),
-            )
-            .order_by('-assignment_count', 'exercise_id__name')[:5]
+    # Build a 7-day assignments trend for compact bar chart rendering.
+    weekly_assignments = []
+    for day_offset in range(6, -1, -1):
+        day = today - timedelta(days=day_offset)
+        count = all_tasks.filter(assigned_date__date=day).count()
+        weekly_assignments.append(
+            {
+                'label': day.strftime('%a'),
+                'count': count,
+            }
         )
-        top_exercise_max = max([row['assignment_count'] for row in top_exercise_rows], default=0)
-        top_exercises = []
-        for row in top_exercise_rows:
-            total_assigned_reps = row.get('total_assigned_reps') or 0
-            total_completed_reps = row.get('total_completed_reps') or 0
-            rep_completion_rate = (
-                round((total_completed_reps / total_assigned_reps) * 100)
-                if total_assigned_reps
-                else 0
-            )
-            top_exercises.append(
-                {
-                    'name': row['exercise_id__name'],
-                    'assignment_count': row['assignment_count'],
-                    'bar_pct': round((row['assignment_count'] / top_exercise_max) * 100)
-                    if top_exercise_max
-                    else 0,
-                    'rep_completion_rate': rep_completion_rate,
-                }
-            )
+    weekly_max_count = max((item['count'] for item in weekly_assignments), default=0)
 
-        patient_workload = list(
-            patients.annotate(
-                pending_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='pending')),
-                in_progress_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='in_progress')),
-                completed_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='completed')),
-            )
-            .order_by('-in_progress_count', '-pending_count', 'patient_id__name')[:5]
+    top_exercise_rows = list(
+        TaskExercise.objects.filter(task_id__patient_id__in=patients)
+        .values('exercise_id__name')
+        .annotate(
+            assignment_count=Count('id'),
+            total_assigned_reps=Sum('assigned_reps'),
+            total_completed_reps=Sum('reps_completed'),
+        )
+        .order_by('-assignment_count', 'exercise_id__name')[:5]
+    )
+    top_exercise_max = max((row['assignment_count'] for row in top_exercise_rows), default=0)
+    top_exercises = []
+    for row in top_exercise_rows:
+        total_assigned_reps = row.get('total_assigned_reps') or 0
+        total_completed_reps = row.get('total_completed_reps') or 0
+        rep_completion_rate = (
+            round((total_completed_reps / total_assigned_reps) * 100)
+            if total_assigned_reps
+            else 0
+        )
+        top_exercises.append(
+            {
+                'name': row['exercise_id__name'],
+                'assignment_count': row['assignment_count'],
+                'bar_pct': round((row['assignment_count'] / top_exercise_max) * 100)
+                if top_exercise_max
+                else 0,
+                'rep_completion_rate': rep_completion_rate,
+            }
         )
 
-        status_breakdown = [
-            {'label': 'Completed', 'count': completed_tasks},
-            {'label': 'In Progress', 'count': in_progress_tasks},
-            {'label': 'Pending', 'count': pending_tasks},
-        ]
-        for item in status_breakdown:
-            item['pct'] = round((item['count'] / total_tasks) * 100) if total_tasks else 0
-        
-        # Get recent tasks
-        recent_tasks = all_tasks.order_by('-assigned_date')[:5]
-        
-    except Therapist.DoesNotExist:
-        # Create therapist profile if it doesn't exist
-        therapist = Therapist.objects.create(therapist_id=user)
-        patients = []
-        patient_count = 0
-        total_tasks = 0
-        pending_tasks = 0
-        completed_tasks = 0
-        in_progress_tasks = 0
-        recent_tasks = []
-        completion_rate = 0
-        active_patients_last_30d = 0
-        stale_pending_patients = 0
-        weekly_assignments = [
-            {'label': 'Mon', 'count': 0},
-            {'label': 'Tue', 'count': 0},
-            {'label': 'Wed', 'count': 0},
-            {'label': 'Thu', 'count': 0},
-            {'label': 'Fri', 'count': 0},
-            {'label': 'Sat', 'count': 0},
-            {'label': 'Sun', 'count': 0},
-        ]
-        weekly_max_count = 0
-        top_exercises = []
-        patient_workload = []
-        status_breakdown = [
-            {'label': 'Completed', 'count': 0, 'pct': 0},
-            {'label': 'In Progress', 'count': 0, 'pct': 0},
-            {'label': 'Pending', 'count': 0, 'pct': 0},
-        ]
+    patient_workload = list(
+        patients.annotate(
+            pending_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='pending')),
+            in_progress_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='in_progress')),
+            completed_count=Count('assigned_tasks', filter=Q(assigned_tasks__status='completed')),
+        )
+        .order_by('-in_progress_count', '-pending_count', 'patient_id__name')[:5]
+    )
+
+    status_breakdown = [
+        {'label': 'Completed', 'count': completed_tasks},
+        {'label': 'In Progress', 'count': in_progress_tasks},
+        {'label': 'Pending', 'count': pending_tasks},
+    ]
+    for item in status_breakdown:
+        item['pct'] = round((item['count'] / total_tasks) * 100) if total_tasks else 0
+
+    # Get recent tasks
+    recent_tasks = all_tasks.order_by('-assigned_date')[:5]
     
     context = {
         'user': user,
@@ -519,34 +493,19 @@ def therapist_dashboard(request):
 def patient_dashboard(request):
     """Dashboard for patients"""
     user = request.user
-    
-    try:
-        patient = Patient.objects.select_related('therapist_id__therapist_id').get(patient_id=user)
-        therapist = patient.therapist_id
-        
-        # Get patient's tasks
-        tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
-        total_tasks = tasks.count()
-        pending_tasks = tasks.filter(status='pending').count()
-        in_progress_tasks = tasks.filter(status='in_progress').count()
-        completed_tasks = tasks.filter(status='completed').count()
-        recent_tasks = tasks[:5]
-        patient_reports = Report.objects.filter(patient=patient).select_related('doctor__therapist_id')
-        reports = patient_reports[:5]
-        reports_count = patient_reports.count()
-        
-    except Patient.DoesNotExist:
-        # Create patient profile if it doesn't exist
-        patient = Patient.objects.create(patient_id=user)
-        therapist = None
-        tasks = []
-        total_tasks = 0
-        pending_tasks = 0
-        in_progress_tasks = 0
-        completed_tasks = 0
-        recent_tasks = []
-        reports = []
-        reports_count = 0
+    patient, _ = Patient.objects.get_or_create(patient_id=user)
+    therapist = patient.therapist_id
+
+    # Get patient's tasks
+    tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
+    total_tasks = tasks.count()
+    pending_tasks = tasks.filter(status='pending').count()
+    in_progress_tasks = tasks.filter(status='in_progress').count()
+    completed_tasks = tasks.filter(status='completed').count()
+    recent_tasks = tasks[:5]
+    patient_reports = Report.objects.filter(patient=patient).select_related('doctor__therapist_id')
+    reports = patient_reports[:5]
+    reports_count = patient_reports.count()
     
     context = {
         'user': user,
@@ -646,11 +605,7 @@ def patient_list(request):
     if request.user.user_type != 'therapist':
         return redirect('dashboard')
     
-    try:
-        therapist = Therapist.objects.get(therapist_id=request.user)
-    except Therapist.DoesNotExist:
-        # Create therapist profile if it doesn't exist
-        therapist = Therapist.objects.create(therapist_id=request.user)
+    therapist, _ = Therapist.objects.get_or_create(therapist_id=request.user)
     
     # Get patients assigned to this therapist
     my_patients = Patient.objects.filter(therapist_id=therapist).select_related('patient_id').annotate(
@@ -730,13 +685,7 @@ def assign_task(request, patient_id):
     # Add exercises to the task
     for exercise_id in selected_exercises:
         exercise = get_object_or_404(Exercise, exercise_id=exercise_id)
-        reps = request.POST.get(f'reps_{exercise_id}', 10)
-        try:
-            reps = int(reps)
-            if reps < 1:
-                reps = 10
-        except (ValueError, TypeError):
-            reps = 10
+        reps = _coerce_positive_int(request.POST.get(f'reps_{exercise_id}'), default=10)
         TaskExercise.objects.create(task_id=task, exercise_id=exercise, assigned_reps=reps)
     
     messages.success(request, f'Task assigned successfully with {len(selected_exercises)} exercise(s).')
@@ -829,17 +778,13 @@ def routine_list(request):
     if request.user.user_type != 'patient':
         return redirect('dashboard')
 
-    try:
-        patient = Patient.objects.get(patient_id=request.user)
-        tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
-    except Patient.DoesNotExist:
-        patient = Patient.objects.create(patient_id=request.user)
-        tasks = []
+    patient = _get_or_create_patient(request.user)
+    tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
 
     # Compute counts
-    pending = tasks.filter(status='pending').count() if tasks else 0
-    in_progress = tasks.filter(status='in_progress').count() if tasks else 0
-    completed = tasks.filter(status='completed').count() if tasks else 0
+    pending = tasks.filter(status='pending').count()
+    in_progress = tasks.filter(status='in_progress').count()
+    completed = tasks.filter(status='completed').count()
 
     # Custom routines
     custom_routines = CustomRoutine.objects.filter(patient=patient).prefetch_related('routine_exercises__exercise')
@@ -860,7 +805,7 @@ def create_custom_routine(request):
     if request.user.user_type != 'patient':
         return redirect('dashboard')
 
-    patient = get_object_or_404(Patient, patient_id=request.user)
+    patient = _get_or_create_patient(request.user)
     all_exercises = Exercise.objects.all()
 
     if request.method == 'POST':
@@ -881,25 +826,23 @@ def create_custom_routine(request):
             name=name,
             description=description,
         )
+        exercise_map = {
+            ex.exercise_id: ex
+            for ex in Exercise.objects.filter(exercise_id__in=selected_exercises)
+        }
         for sort_order, eid in enumerate(selected_exercises, start=1):
-            try:
-                exercise = Exercise.objects.get(exercise_id=eid)
-                reps = request.POST.get(f'reps_{eid}', 10)
-                try:
-                    reps = int(reps)
-                    if reps < 1:
-                        reps = 10
-                except (ValueError, TypeError):
-                    reps = 10
+            exercise = exercise_map.get(eid)
+            if not exercise:
+                continue
 
-                CustomRoutineExercise.objects.create(
-                    routine=routine,
-                    exercise=exercise,
-                    assigned_reps=reps,
-                    sort_order=sort_order,
-                )
-            except Exercise.DoesNotExist:
-                pass
+            reps = _coerce_positive_int(request.POST.get(f'reps_{eid}'), default=10)
+
+            CustomRoutineExercise.objects.create(
+                routine=routine,
+                exercise=exercise,
+                assigned_reps=reps,
+                sort_order=sort_order,
+            )
 
         messages.success(request, f'Routine "{name}" created successfully!')
         return redirect('routine_list')
@@ -1029,11 +972,8 @@ def update_task_exercise_reps(request, task_exercise_id):
     te = get_object_or_404(TaskExercise, id=task_exercise_id)
 
     # Verify ownership
-    try:
-        patient = Patient.objects.get(patient_id=request.user)
-        if te.task_id.patient_id != patient:
-            return JsonResponse({'error': 'Forbidden'}, status=403)
-    except Patient.DoesNotExist:
+    patient = Patient.objects.filter(patient_id=request.user).first()
+    if not patient or te.task_id.patient_id != patient:
         return JsonResponse({'error': 'Forbidden'}, status=403)
 
     te.reps_completed = min(reps_completed, te.assigned_reps)

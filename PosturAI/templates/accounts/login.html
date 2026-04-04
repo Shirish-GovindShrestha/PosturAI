@@ -18,6 +18,11 @@
       <div class="auth-card">
         <div class="auth-header">
           <div class="auth-logo">PosturAI</div>
+          {% if messages %}
+            {% for message in messages %}
+              <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
           <h1>Welcome back</h1>
           <p>Sign in to continue to your dashboard</p>
         </div>

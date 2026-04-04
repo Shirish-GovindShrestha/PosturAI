@@ -17,9 +17,8 @@ DEMO_PASSWORD = "PosturAI_Demo_2024!"
 
 def get_or_create_demo_therapist():
     """Get or create a demo therapist account for trial purposes."""
-    try:
-        user = User.objects.get(email=DEMO_THERAPIST_EMAIL)
-    except User.DoesNotExist:
+    user = User.objects.filter(email=DEMO_THERAPIST_EMAIL).first()
+    if user is None:
         user = User.objects.create_user(
             email=DEMO_THERAPIST_EMAIL,
             password=DEMO_PASSWORD,
@@ -49,9 +48,8 @@ def get_or_create_demo_patient():
     demo_therapist_user = get_or_create_demo_therapist()
     demo_therapist = Therapist.objects.get(therapist_id=demo_therapist_user)
     
-    try:
-        user = User.objects.get(email=DEMO_PATIENT_EMAIL)
-    except User.DoesNotExist:
+    user = User.objects.filter(email=DEMO_PATIENT_EMAIL).first()
+    if user is None:
         user = User.objects.create_user(
             email=DEMO_PATIENT_EMAIL,
             password=DEMO_PASSWORD,
@@ -97,7 +95,7 @@ def trial_therapist(request):
     """Log in as a demo therapist for trial purposes."""
     user = get_or_create_demo_therapist()
     login(request, user)
-    messages.info(request, "👋 Welcome! You're logged in as a demo therapist. Feel free to explore!")
+    messages.info(request, "Welcome! You're logged in as a demo therapist. Feel free to explore!")
     return redirect('dashboard')
 
 
@@ -105,7 +103,7 @@ def trial_patient(request):
     """Log in as a demo patient for trial purposes."""
     user = get_or_create_demo_patient()
     login(request, user)
-    messages.info(request, "👋 Welcome! You're logged in as a demo patient. Try performing some exercises!")
+    messages.info(request, "Welcome! You're logged in as a demo patient. Try performing some exercises!")
     return redirect('dashboard')
 
 
@@ -115,11 +113,9 @@ class RegisterView(CreateView):
     success_url = reverse_lazy('login')
 
     def form_valid(self, form):
-        # Optional: Auto-login after registration
-        # user = form.save()
-        # login(self.request, user)
-        # return redirect(self.success_url)
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        messages.success(self.request, "Registration successful! You can now log in.")
+        return response
 
 
 @login_required

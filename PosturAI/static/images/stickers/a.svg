@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Push up sticker</title>
+  <desc id="desc">Rounded push-up icon with soft card background</desc>
+
+  <rect x="10" y="10" width="236" height="236" rx="40" fill="#e7e7e7" />
+
+  <circle cx="177" cy="116" r="11" fill="#000000" />
+
+  <path d="M160 126L124 140L88 152" fill="none" stroke="#000000" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M148 132L157 152" fill="none" stroke="#000000" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+
+  <rect x="60" y="165" width="136" height="16" rx="8" fill="#000000" />
+</svg>

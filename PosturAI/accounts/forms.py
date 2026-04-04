@@ -16,6 +16,27 @@ class CustomUserCreationForm(UserCreationForm):
             ('therapist', 'Therapist'),
         ]
 
+    def clean_password2(self):
+        password2 = self.cleaned_data.get('password2')
+        self.validate_password_strength(password2)
+        return password2
+
+    def validate_password_strength(self, password):
+        import re
+        errors = []
+        if len(password) < 8:
+            errors.append('Password must be at least 8 characters long.')
+        if not re.search(r'[A-Z]', password):
+            errors.append('Password must contain at least one uppercase letter.')
+        if not re.search(r'[a-z]', password):
+            errors.append('Password must contain at least one lowercase letter.')
+        if not re.search(r'\d', password):
+            errors.append('Password must contain at least one number.')
+        if not re.search(r'[^A-Za-z0-9]', password):
+            errors.append('Password must contain at least one special character.')
+        if errors:
+            raise forms.ValidationError(errors)
+
 
 class ProfileUpdateForm(forms.ModelForm):
     """Form for updating user profile information"""
@@ -56,5 +77,22 @@ class PasswordChangeForm(forms.Form):
 
         if new_password and confirm_password and new_password != confirm_password:
             raise forms.ValidationError("New passwords don't match")
-        
+
+        # Password strength validation
+        if new_password:
+            import re
+            errors = []
+            if len(new_password) < 8:
+                errors.append('Password must be at least 8 characters long.')
+            if not re.search(r'[A-Z]', new_password):
+                errors.append('Password must contain at least one uppercase letter.')
+            if not re.search(r'[a-z]', new_password):
+                errors.append('Password must contain at least one lowercase letter.')
+            if not re.search(r'\d', new_password):
+                errors.append('Password must contain at least one number.')
+            if not re.search(r'[^A-Za-z0-9]', new_password):
+                errors.append('Password must contain at least one special character.')
+            if errors:
+                raise forms.ValidationError(errors)
+
         return cleaned_data
