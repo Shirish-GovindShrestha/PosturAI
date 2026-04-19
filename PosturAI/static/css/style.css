@@ -1,26 +1,95 @@
 /* Reps Dropdown for Assign Task */
+.reps-control {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+
+.reps-control-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--gray-500);
+}
+
 .reps-dropdown {
-  width: 80px;
-  padding: 0.3rem 0.5rem;
-  border: 1px solid var(--gray-300);
-  border-radius: 6px;
+  width: 100%;
+  min-width: 9rem;
+  min-height: 3.35rem;
+  padding: 0.85rem 2.8rem 0.85rem 1.1rem;
+  border: 1px solid rgba(8, 145, 178, 0.22);
+  border-radius: 18px;
   text-align: center;
-  font-size: 0.95rem;
-  background: var(--gray-50);
-  color: var(--gray-800);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  font-family: inherit;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.99) 0%,
+      rgba(246, 251, 253, 0.98) 100%
+    ),
+    var(--gray-50);
+  color: var(--gray-900);
+  box-shadow:
+    0 10px 22px rgba(8, 145, 178, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
-    border 0.2s,
-    box-shadow 0.2s;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--primary-dark) 50%),
+    linear-gradient(135deg, var(--primary-dark) 50%, transparent 50%),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.99) 0%,
+      rgba(246, 251, 253, 0.98) 100%
+    );
+  background-position:
+    calc(100% - 1.05rem) 50%,
+    calc(100% - 0.8rem) 50%,
+    0 0;
+  background-size:
+    0.42rem 0.42rem,
+    0.42rem 0.42rem,
+    100% 100%;
+  background-repeat: no-repeat;
 }
+
+.reps-dropdown:hover {
+  border-color: rgba(8, 145, 178, 0.4);
+  transform: translateY(-1px);
+  box-shadow:
+    0 14px 28px rgba(8, 145, 178, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
 .reps-dropdown:focus {
-  border: 1.5px solid var(--primary-400, #2563eb);
+  border-color: var(--primary);
   outline: none;
-  box-shadow: 0 0 0 2px var(--primary-100, #dbeafe);
+  box-shadow:
+    0 0 0 4px rgba(8, 145, 178, 0.14),
+    0 14px 28px rgba(8, 145, 178, 0.1);
 }
+
+.reps-dropdown:active {
+  transform: translateY(0);
+}
+
 .exercise-card .reps-dropdown {
-  background: var(--gray-50);
-  color: var(--gray-800);
+  background-color: transparent;
+}
+
+.reps-dropdown option {
+  font-family: inherit;
+  font-weight: 600;
 }
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 

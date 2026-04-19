@@ -155,9 +155,9 @@
           <p class="exercise-desc">
             {{ exercise.description|default:"No description"|truncatewords:12 }}
           </p>
-          <div style="margin-top: 0.5rem;">
-            <label style="font-size: 0.8rem; color: var(--gray-500); display: block; margin-bottom: 0.25rem;">Reps</label>
-            <select name="reps_{{ exercise.exercise_id }}" class="reps-dropdown" onclick="event.stopPropagation();">
+            <div class="reps-control" onclick="event.stopPropagation();">
+              <label class="reps-control-label" for="reps-{{ exercise.exercise_id }}">Rep Count</label>
+              <select id="reps-{{ exercise.exercise_id }}" name="reps_{{ exercise.exercise_id }}" class="reps-dropdown">
               <option value="10" selected>10</option>
               <option value="20">20</option>
               <option value="30">30</option>
