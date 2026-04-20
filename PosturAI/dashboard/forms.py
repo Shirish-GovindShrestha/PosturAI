@@ -3,7 +3,7 @@ import json
 
 from django import forms
 
-from core.models import ClassifierModelVersion, Exercise, Report, SystemConfig, User
+from core.models import ClassifierModelVersion, Exercise, Report, User
 
 
 class ReportUploadForm(forms.ModelForm):
@@ -85,13 +85,51 @@ class AdminUserUpdateForm(forms.ModelForm):
         fields = ('name', 'email', 'user_type', 'is_active')
 
 
-class SystemConfigForm(forms.ModelForm):
-    class Meta:
-        model = SystemConfig
-        fields = ('key', 'value')
+class ClassifierClassesConfigForm(forms.Form):
+    classifier_classes = forms.CharField(
+        required=False,
+        label='Classifier classes',
+        widget=forms.Textarea(attrs={'rows': 4}),
+        help_text='Comma-separated labels, e.g. Jumping Jack, Push Up, Squat',
+    )
+
+    def clean_classifier_classes(self):
+        raw_value = self.cleaned_data.get('classifier_classes', '')
+        items = [item.strip() for item in raw_value.split(',') if item.strip()]
+
+        deduplicated = []
+        for item in items:
+            if item not in deduplicated:
+                deduplicated.append(item)
+
+        normalized = ['idle']
+        for item in deduplicated:
+            if item.lower() != 'idle':
+                normalized.append(item)
+
+        if len(normalized) == 1:
+            raise forms.ValidationError('Add at least one exercise class.')
+
+        return normalized
+
+    def to_storage_value(self):
+        return json.dumps(self.cleaned_data['classifier_classes'])
 
 
 class ExerciseAdminForm(forms.ModelForm):
+    OPERATOR_CHOICES = (
+        ('gt', 'Greater than (>)'),
+        ('lt', 'Less than (<)'),
+        ('gte', 'Greater than or equal (>=)'),
+        ('lte', 'Less than or equal (<=)'),
+    )
+    PHASE_CHOICES = (
+        ('up', 'Up'),
+        ('down', 'Down'),
+        ('in', 'In'),
+        ('out', 'Out'),
+    )
+
     target_muscle_groups_text = forms.CharField(
         required=False,
         label='Target muscle groups',
@@ -102,11 +140,51 @@ class ExerciseAdminForm(forms.ModelForm):
         label='Required pose landmarks',
         help_text='Comma-separated list, e.g. LEFT_HIP, RIGHT_HIP, LEFT_KNEE',
     )
-    motion_rules_json = forms.CharField(
+    use_rule_based_counting = forms.BooleanField(
         required=False,
-        label='Motion rules JSON',
-        widget=forms.Textarea(attrs={'rows': 16}),
-        help_text='JSON that controls rep counting and form feedback in the exercise runtime.',
+        initial=False,
+        label='Use angle-based counting rules',
+    )
+    rep_metric = forms.CharField(
+        required=False,
+        label='Rep metric name',
+        help_text='Example: knee_bend, elbow_bend, arm_open',
+    )
+    enter_operator = forms.ChoiceField(
+        required=False,
+        label='Enter active phase when metric is',
+        choices=OPERATOR_CHOICES,
+    )
+    enter_threshold = forms.FloatField(
+        required=False,
+        label='Enter active threshold',
+    )
+    return_operator = forms.ChoiceField(
+        required=False,
+        label='Return to rest when metric is',
+        choices=OPERATOR_CHOICES,
+    )
+    return_threshold = forms.FloatField(
+        required=False,
+        label='Return to rest threshold',
+    )
+    active_phase = forms.ChoiceField(
+        required=False,
+        label='Active phase label',
+        choices=PHASE_CHOICES,
+        initial='down',
+    )
+    rest_phase = forms.ChoiceField(
+        required=False,
+        label='Rest phase label',
+        choices=PHASE_CHOICES,
+        initial='up',
+    )
+    cooldown_ms = forms.IntegerField(
+        required=False,
+        label='Rep cooldown (milliseconds)',
+        min_value=100,
+        initial=800,
     )
 
     class Meta:
@@ -125,25 +203,70 @@ class ExerciseAdminForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             self.fields['target_muscle_groups_text'].initial = ', '.join(self.instance.target_muscle_groups or [])
             self.fields['required_pose_landmarks_text'].initial = ', '.join(self.instance.required_pose_landmarks or [])
-            self.fields['motion_rules_json'].initial = json.dumps(self.instance.motion_rules or {}, indent=2)
+            rep_counter = (self.instance.motion_rules or {}).get('rep_counter') or {}
+            if rep_counter:
+                self.fields['use_rule_based_counting'].initial = True
+                self.fields['rep_metric'].initial = rep_counter.get('metric', '')
+                self.fields['enter_operator'].initial = (rep_counter.get('enter_active') or {}).get('operator', 'gt')
+                self.fields['enter_threshold'].initial = (rep_counter.get('enter_active') or {}).get('threshold')
+                self.fields['return_operator'].initial = (rep_counter.get('return_rest') or {}).get('operator', 'lt')
+                self.fields['return_threshold'].initial = (rep_counter.get('return_rest') or {}).get('threshold')
+                self.fields['active_phase'].initial = rep_counter.get('active_phase', 'down')
+                self.fields['rest_phase'].initial = rep_counter.get('rest_phase', 'up')
+                self.fields['cooldown_ms'].initial = rep_counter.get('cooldown_ms', 800)
 
-    def clean_motion_rules_json(self):
-        raw = (self.cleaned_data.get('motion_rules_json') or '').strip()
-        if not raw:
+    def clean(self):
+        cleaned_data = super().clean()
+
+        if not cleaned_data.get('use_rule_based_counting'):
+            return cleaned_data
+
+        required_fields = (
+            'rep_metric',
+            'enter_operator',
+            'enter_threshold',
+            'return_operator',
+            'return_threshold',
+            'active_phase',
+            'rest_phase',
+        )
+
+        missing = [field for field in required_fields if cleaned_data.get(field) in (None, '')]
+        if missing:
+            raise forms.ValidationError('Complete all rep counting rule fields, or disable rule-based counting.')
+
+        return cleaned_data
+
+    def _build_motion_rules(self):
+        if not self.cleaned_data.get('use_rule_based_counting'):
             return {}
-        try:
-            parsed = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise forms.ValidationError(f'Invalid JSON: {exc.msg}') from exc
-        if not isinstance(parsed, dict):
-            raise forms.ValidationError('Motion rules JSON must be an object.')
-        return parsed
+
+        return {
+            'feedback': {
+                'bad_rep_threshold': 0.4,
+                'classifier_grace_ms': 3000,
+            },
+            'rep_counter': {
+                'metric': self.cleaned_data['rep_metric'].strip(),
+                'rest_phase': self.cleaned_data['rest_phase'],
+                'active_phase': self.cleaned_data['active_phase'],
+                'enter_active': {
+                    'operator': self.cleaned_data['enter_operator'],
+                    'threshold': self.cleaned_data['enter_threshold'],
+                },
+                'return_rest': {
+                    'operator': self.cleaned_data['return_operator'],
+                    'threshold': self.cleaned_data['return_threshold'],
+                },
+                'cooldown_ms': self.cleaned_data.get('cooldown_ms') or 800,
+            },
+        }
 
     def save(self, commit=True):
         instance = super().save(commit=False)
         muscles_raw = self.cleaned_data.get('target_muscle_groups_text', '')
         landmarks_raw = self.cleaned_data.get('required_pose_landmarks_text', '')
-        motion_rules = self.cleaned_data.get('motion_rules_json', {})
+        motion_rules = self._build_motion_rules()
 
         instance.target_muscle_groups = [m.strip() for m in muscles_raw.split(',') if m.strip()]
         instance.required_pose_landmarks = [l.strip() for l in landmarks_raw.split(',') if l.strip()]

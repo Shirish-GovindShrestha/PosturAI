@@ -31,10 +31,10 @@ from core.models import (
 )
 from .forms import (
     AdminUserUpdateForm,
+    ClassifierClassesConfigForm,
     ClassifierModelUploadForm,
     ExerciseAdminForm,
     ReportUploadForm,
-    SystemConfigForm,
 )
 
 User = get_user_model()
@@ -200,7 +200,7 @@ def admin_dashboard(request):
         'exercise_count': Exercise.objects.count(),
         'active_model': active_model,
         'latest_models': latest_models,
-        'system_configs': SystemConfig.objects.order_by('key')[:8],
+        'classifier_classes': _get_classifier_classes(),
     }
     return render(request, 'dashboard/admin_dashboard.html', context)
 
@@ -246,30 +246,37 @@ def admin_update_user(request, user_id):
 
 @admin_required
 def admin_system_config(request):
-    form = SystemConfigForm()
-    configs = SystemConfig.objects.order_by('key')
-    return render(request, 'dashboard/admin_system_config.html', {'configs': configs, 'form': form})
+    current_classes = _get_classifier_classes()
+    form = ClassifierClassesConfigForm(
+        initial={'classifier_classes': ', '.join([name for name in current_classes if name.lower() != 'idle'])}
+    )
+    return render(
+        request,
+        'dashboard/admin_system_config.html',
+        {
+            'form': form,
+            'classifier_classes': current_classes,
+        },
+    )
 
 
 @admin_required
 @require_POST
 def admin_system_config_save(request):
-    form = SystemConfigForm(request.POST)
+    form = ClassifierClassesConfigForm(request.POST)
     if not form.is_valid():
         for error_list in form.errors.values():
             for error in error_list:
                 messages.error(request, error)
-        return redirect('admin_system_config')
+        return redirect('admin_add_exercise')
 
-    key = form.cleaned_data['key']
-    value = form.cleaned_data['value']
-    config, _ = SystemConfig.objects.get_or_create(key=key)
-    config.value = value
+    config, _ = SystemConfig.objects.get_or_create(key='classifier_classes')
+    config.value = form.to_storage_value()
     config.updated_by = request.user
     config.save(update_fields=['value', 'updated_by', 'updated_at'])
 
-    messages.success(request, f'Updated configuration key "{key}".')
-    return redirect('admin_system_config')
+    messages.success(request, 'Classifier classes updated successfully.')
+    return redirect('admin_add_exercise')
 
 
 @admin_required

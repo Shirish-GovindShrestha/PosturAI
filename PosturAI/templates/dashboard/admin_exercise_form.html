@@ -6,7 +6,7 @@
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0;">
     <h1>{{ page_title }}</h1>
-    <p>Define classifier metadata including muscles and pose landmarks.</p>
+    <p>Configure exercise details with guided form controls.</p>
   </div>
   <a href="{% url 'admin_exercise_list' %}" class="btn btn-outline">Back</a>
 </div>
@@ -15,60 +15,112 @@
   <form method="post">
     {% csrf_token %}
 
+    {% if form.non_field_errors %}
+    <div class="alert alert-error" style="margin-bottom: 1rem;">
+      {% for error in form.non_field_errors %}
+      <div>{{ error }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div class="form-group">
       <label for="id_name">Exercise Name</label>
-      <input id="id_name" type="text" name="name" value="{{ form.instance.name|default:'' }}" required />
+      {{ form.name }}
+      {% for error in form.name.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_description">Description</label>
-      <textarea id="id_description" name="description" rows="4">{{ form.instance.description|default:'' }}</textarea>
+      {{ form.description }}
+      {% for error in form.description.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_priority">Priority</label>
-      <select id="id_priority" name="priority">
-        <option value="low" {% if form.instance.priority == 'low' %}selected{% endif %}>Low</option>
-        <option value="medium" {% if form.instance.priority == 'medium' or not form.instance.priority %}selected{% endif %}>Medium</option>
-        <option value="high" {% if form.instance.priority == 'high' %}selected{% endif %}>High</option>
-      </select>
+      {{ form.priority }}
+      {% for error in form.priority.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_difficulty_level">Difficulty</label>
-      <select id="id_difficulty_level" name="difficulty_level">
-        <option value="beginner" {% if form.instance.difficulty_level == 'beginner' or not form.instance.difficulty_level %}selected{% endif %}>Beginner</option>
-        <option value="intermediate" {% if form.instance.difficulty_level == 'intermediate' %}selected{% endif %}>Intermediate</option>
-        <option value="advanced" {% if form.instance.difficulty_level == 'advanced' %}selected{% endif %}>Advanced</option>
-      </select>
+      {{ form.difficulty_level }}
+      {% for error in form.difficulty_level.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_video_url">Video URL</label>
-      <input id="id_video_url" type="url" name="video_url" value="{{ form.instance.video_url|default:'' }}" />
+      {{ form.video_url }}
+      {% for error in form.video_url.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_image_url">Image URL</label>
-      <input id="id_image_url" type="url" name="image_url" value="{{ form.instance.image_url|default:'' }}" />
+      {{ form.image_url }}
+      {% for error in form.image_url.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_target_muscle_groups_text">Target Muscle Groups</label>
-      <input id="id_target_muscle_groups_text" type="text" name="target_muscle_groups_text" value="{{ form.target_muscle_groups_text.value|default:'' }}" placeholder="e.g. glutes, hamstrings, core" />
+      {{ form.target_muscle_groups_text }}
+      <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">{{ form.target_muscle_groups_text.help_text }}</small>
+      {% for error in form.target_muscle_groups_text.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
     <div class="form-group">
       <label for="id_required_pose_landmarks_text">Required Pose Landmarks</label>
-      <textarea id="id_required_pose_landmarks_text" name="required_pose_landmarks_text" rows="3" placeholder="e.g. LEFT_HIP, RIGHT_HIP, LEFT_KNEE">{{ form.required_pose_landmarks_text.value|default:'' }}</textarea>
+      {{ form.required_pose_landmarks_text }}
+      <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">{{ form.required_pose_landmarks_text.help_text }}</small>
+      {% for error in form.required_pose_landmarks_text.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
     </div>
 
-    <div class="form-group">
-      <label for="id_motion_rules_json">Motion Rules JSON</label>
-      <textarea id="id_motion_rules_json" name="motion_rules_json" rows="16" placeholder='{"metrics":{},"rep_counter":{},"form_checks":[]}'>{{ form.motion_rules_json.value|default:'{}' }}</textarea>
-      <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">
-        Define metrics, rep-counter thresholds, and form checks here. This removes hardcoded runtime rules.
-      </small>
+    <div class="dash-card" style="margin: 1.2rem 0; border: 1px solid var(--gray-200);">
+      <div class="dash-card-header"><h2 style="font-size:1.05rem;">Rep Counting Rules</h2></div>
+      <div class="form-group">
+        <label for="id_use_rule_based_counting" style="display:flex; align-items:center; gap:0.5rem;">
+          {{ form.use_rule_based_counting }}
+          <span>Use angle-based rep counting</span>
+        </label>
+        <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">
+          Leave off to use classifier-only fallback counting.
+        </small>
+      </div>
+      <div class="form-group">
+        <label for="id_rep_metric">Rep metric</label>
+        {{ form.rep_metric }}
+        <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">{{ form.rep_metric.help_text }}</small>
+      </div>
+      <div class="form-group" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0.75rem;">
+        <div>
+          <label for="id_enter_operator">Enter operator</label>
+          {{ form.enter_operator }}
+        </div>
+        <div>
+          <label for="id_enter_threshold">Enter threshold</label>
+          {{ form.enter_threshold }}
+        </div>
+        <div>
+          <label for="id_return_operator">Return operator</label>
+          {{ form.return_operator }}
+        </div>
+        <div>
+          <label for="id_return_threshold">Return threshold</label>
+          {{ form.return_threshold }}
+        </div>
+      </div>
+      <div class="form-group" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0.75rem;">
+        <div>
+          <label for="id_rest_phase">Rest phase</label>
+          {{ form.rest_phase }}
+        </div>
+        <div>
+          <label for="id_active_phase">Active phase</label>
+          {{ form.active_phase }}
+        </div>
+        <div>
+          <label for="id_cooldown_ms">Cooldown (ms)</label>
+          {{ form.cooldown_ms }}
+        </div>
+      </div>
     </div>
 
     <button type="submit" class="btn btn-primary">Save Exercise</button>
