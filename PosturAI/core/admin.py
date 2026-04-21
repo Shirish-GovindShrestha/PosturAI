@@ -1,7 +1,7 @@
 from django.contrib import admin
 from .models import (
     User, Patient, Therapist, Exercise, 
-    AssignedTask, TaskExercise, TherapistFeedback, 
+    AssignedTask, TaskExercise, TherapistFeedback, CareFeedback,
     PostureRecord, CustomRoutine, CustomRoutineExercise, Report,
     ClassifierModelVersion, SystemConfig
 )
@@ -64,6 +64,13 @@ class TaskExerciseAdmin(admin.ModelAdmin):
 class TherapistFeedbackAdmin(admin.ModelAdmin):
     list_display = ('feedback_id', 'task_id', 'rating', 'created_at')
     list_filter = ('rating', 'created_at')
+
+
+@admin.register(CareFeedback)
+class CareFeedbackAdmin(admin.ModelAdmin):
+    list_display = ('feedback_id', 'patient', 'therapist', 'author_type', 'created_at')
+    list_filter = ('author_type', 'created_at')
+    search_fields = ('patient__patient_id__name', 'therapist__therapist_id__name', 'message')
 
 @admin.register(PostureRecord)
 class PostureRecordAdmin(admin.ModelAdmin):

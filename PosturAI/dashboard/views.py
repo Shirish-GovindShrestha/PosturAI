@@ -18,6 +18,7 @@ import json
 import requests
 from core.models import (
     AssignedTask,
+    CareFeedback,
     ClassifierModelVersion,
     CustomRoutine,
     CustomRoutineExercise,
@@ -31,6 +32,7 @@ from core.models import (
 )
 from .forms import (
     AdminUserUpdateForm,
+    CareFeedbackForm,
     ClassifierClassesConfigForm,
     ClassifierModelUploadForm,
     ExerciseAdminForm,
@@ -208,7 +210,27 @@ def admin_dashboard(request):
 @admin_required
 def admin_user_list(request):
     users = User.objects.order_by('name', 'email')
-    return render(request, 'dashboard/admin_users.html', {'users': users})
+    therapist_profiles = {
+        profile.therapist_id_id: profile
+        for profile in Therapist.objects.filter(therapist_id__in=users).select_related('therapist_id')
+    }
+
+    managed_users = [
+        {
+            'user': user,
+            'therapist_profile': therapist_profiles.get(user.user_id),
+        }
+        for user in users
+    ]
+
+    return render(
+        request,
+        'dashboard/admin_users.html',
+        {
+            'managed_users': managed_users,
+            'verification_choices': Therapist.VERIFICATION_STATUS_CHOICES,
+        },
+    )
 
 
 @admin_required
@@ -241,6 +263,31 @@ def admin_update_user(request, user_id):
         Patient.objects.get_or_create(patient_id=updated_user)
 
     messages.success(request, f'Updated user {updated_user.email}.')
+    return redirect('admin_user_list')
+
+
+@admin_required
+@require_POST
+def admin_update_therapist_verification(request, user_id):
+    target_user = get_object_or_404(User, user_id=user_id)
+    if target_user.user_type != 'therapist':
+        messages.error(request, 'Verification can only be updated for therapist accounts.')
+        return redirect('admin_user_list')
+
+    verification_status = request.POST.get('verification_status')
+    valid_statuses = {choice[0] for choice in Therapist.VERIFICATION_STATUS_CHOICES}
+    if verification_status not in valid_statuses:
+        messages.error(request, 'Invalid verification status selected.')
+        return redirect('admin_user_list')
+
+    therapist_profile, _ = Therapist.objects.get_or_create(therapist_id=target_user)
+    therapist_profile.verification_status = verification_status
+    therapist_profile.save(update_fields=['verification_status'])
+
+    messages.success(
+        request,
+        f"Updated verification for {target_user.email} to {therapist_profile.get_verification_status_display()}.",
+    )
     return redirect('admin_user_list')
 
 
@@ -513,6 +560,12 @@ def patient_dashboard(request):
     patient_reports = Report.objects.filter(patient=patient).select_related('doctor__therapist_id')
     reports = patient_reports[:5]
     reports_count = patient_reports.count()
+    feedback_thread = []
+    if therapist:
+        feedback_thread = list(
+            CareFeedback.objects.filter(patient=patient, therapist=therapist)
+            .select_related('patient__patient_id', 'therapist__therapist_id')[:8]
+        )
     
     context = {
         'user': user,
@@ -527,8 +580,39 @@ def patient_dashboard(request):
         'reports': reports,
         'reports_count': reports_count,
         'report_upload_form': ReportUploadForm(),
+        'care_feedback_form': CareFeedbackForm(),
+        'feedback_thread': feedback_thread,
     }
     return render(request, 'dashboard/patient_dashboard.html', context)
+
+
+@login_required
+@require_POST
+def submit_patient_feedback(request):
+    """Allow a patient to send feedback to their assigned therapist"""
+    if request.user.user_type != 'patient':
+        return redirect('dashboard')
+
+    patient = _get_or_create_patient(request.user)
+    therapist = patient.therapist_id
+    if not therapist:
+        messages.error(request, 'You need an assigned therapist before sending feedback.')
+        return redirect('dashboard')
+
+    form = CareFeedbackForm(request.POST)
+    if not form.is_valid():
+        for error in form.errors.get('message', []):
+            messages.error(request, error)
+        return redirect('dashboard')
+
+    CareFeedback.objects.create(
+        patient=patient,
+        therapist=therapist,
+        author_type='patient',
+        message=form.cleaned_data['message'],
+    )
+    messages.success(request, 'Feedback sent to your therapist.')
+    return redirect('dashboard')
 
 
 @login_required
@@ -653,14 +737,44 @@ def patient_detail(request, patient_id):
     tasks = AssignedTask.objects.filter(patient_id=patient).order_by('-assigned_date')
     exercises = Exercise.objects.all()
     reports = Report.objects.filter(patient=patient, doctor=therapist).select_related('patient__patient_id', 'doctor__therapist_id')
+    feedback_thread = list(
+        CareFeedback.objects.filter(patient=patient, therapist=therapist)
+        .select_related('patient__patient_id', 'therapist__therapist_id')[:12]
+    )
     
     context = {
         'patient': patient,
         'tasks': tasks,
         'exercises': exercises,
         'reports': reports,
+        'feedback_thread': feedback_thread,
+        'care_feedback_form': CareFeedbackForm(),
     }
     return render(request, 'dashboard/patient_detail.html', context)
+
+
+@login_required
+@require_POST
+def submit_therapist_feedback(request, patient_id):
+    """Allow an assigned therapist to send feedback to a patient"""
+    if request.user.user_type != 'therapist':
+        return redirect('dashboard')
+
+    therapist, patient = _get_assigned_patient_for_therapist(request.user, patient_id)
+    form = CareFeedbackForm(request.POST)
+    if not form.is_valid():
+        for error in form.errors.get('message', []):
+            messages.error(request, error)
+        return redirect('patient_detail', patient_id=patient_id)
+
+    CareFeedback.objects.create(
+        patient=patient,
+        therapist=therapist,
+        author_type='therapist',
+        message=form.cleaned_data['message'],
+    )
+    messages.success(request, f'Feedback sent to {patient.patient_id.name}.')
+    return redirect('patient_detail', patient_id=patient_id)
 
 
 @login_required

@@ -402,6 +402,36 @@ class TherapistFeedback(models.Model):
         return f"Feedback for Task {self.task_id.task_id}"
 
 
+class CareFeedback(models.Model):
+    """Direct feedback exchanged between a patient and assigned therapist"""
+    AUTHOR_TYPE_CHOICES = [
+        ('patient', 'Patient'),
+        ('therapist', 'Therapist'),
+    ]
+
+    feedback_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)
+    patient = models.ForeignKey(
+        Patient,
+        on_delete=models.CASCADE,
+        related_name='care_feedback_entries',
+    )
+    therapist = models.ForeignKey(
+        Therapist,
+        on_delete=models.CASCADE,
+        related_name='care_feedback_entries',
+    )
+    author_type = models.CharField(max_length=20, choices=AUTHOR_TYPE_CHOICES)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'care_feedback'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.author_type.title()} feedback for {self.patient.patient_id.name}"
+
+
 class PostureRecord(models.Model):
     """Records of posture evaluation sessions"""
     record_id = models.CharField(max_length=255, primary_key=True, default=uuid.uuid4, editable=False)

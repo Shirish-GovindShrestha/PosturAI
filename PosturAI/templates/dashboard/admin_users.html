@@ -20,32 +20,50 @@
           <th>Role</th>
           <th>Active</th>
           <th>Save</th>
+          <th>Therapist Verification</th>
         </tr>
       </thead>
       <tbody>
-        {% for item in users %}
+        {% for row in managed_users %}
         <tr>
-          <form method="post" action="{% url 'admin_update_user' item.user_id %}">
-            {% csrf_token %}
-            <td>{{ item.name }}</td>
-            <td>{{ item.email }}</td>
+            <td>{{ row.user.name }}</td>
+            <td>{{ row.user.email }}</td>
             <td>
-              <select name="user_type">
-                <option value="patient" {% if item.user_type == 'patient' %}selected{% endif %}>Patient</option>
-                <option value="therapist" {% if item.user_type == 'therapist' %}selected{% endif %}>Therapist</option>
-                <option value="admin" {% if item.user_type == 'admin' %}selected{% endif %}>Admin</option>
+              <select name="user_type" form="user-update-{{ row.user.user_id }}">
+                <option value="patient" {% if row.user.user_type == 'patient' %}selected{% endif %}>Patient</option>
+                <option value="therapist" {% if row.user.user_type == 'therapist' %}selected{% endif %}>Therapist</option>
+                <option value="admin" {% if row.user.user_type == 'admin' %}selected{% endif %}>Admin</option>
               </select>
-              <input type="hidden" name="name" value="{{ item.name }}" />
-              <input type="hidden" name="email" value="{{ item.email }}" />
             </td>
             <td>
               <label style="display:flex; gap:0.45rem; align-items:center;">
-                <input type="checkbox" name="is_active" {% if item.is_active %}checked{% endif %} />
-                <span>{{ item.is_active|yesno:"Yes,No" }}</span>
+                <input type="checkbox" name="is_active" form="user-update-{{ row.user.user_id }}" {% if row.user.is_active %}checked{% endif %} />
+                <span>{{ row.user.is_active|yesno:"Yes,No" }}</span>
               </label>
             </td>
-            <td><button type="submit" class="btn btn-primary btn-sm">Update</button></td>
-          </form>
+            <td>
+              <form id="user-update-{{ row.user.user_id }}" method="post" action="{% url 'admin_update_user' row.user.user_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="name" value="{{ row.user.name }}" />
+                <input type="hidden" name="email" value="{{ row.user.email }}" />
+                <button type="submit" class="btn btn-primary btn-sm">Update</button>
+              </form>
+            </td>
+            <td>
+              {% if row.user.user_type == 'therapist' %}
+              <form method="post" action="{% url 'admin_update_therapist_verification' row.user.user_id %}" style="display:flex; gap:0.5rem; align-items:center;">
+                {% csrf_token %}
+                <select name="verification_status">
+                  {% for value, label in verification_choices %}
+                  <option value="{{ value }}" {% if row.therapist_profile and row.therapist_profile.verification_status == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+              </form>
+              {% else %}
+              <span class="muted-meta">N/A</span>
+              {% endif %}
+            </td>
         </tr>
         {% endfor %}
       </tbody>

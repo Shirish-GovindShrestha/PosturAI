@@ -116,6 +116,25 @@ class ClassifierClassesConfigForm(forms.Form):
         return json.dumps(self.cleaned_data['classifier_classes'])
 
 
+class CareFeedbackForm(forms.Form):
+    message = forms.CharField(
+        label='Feedback',
+        max_length=1000,
+        widget=forms.Textarea(
+            attrs={
+                'rows': 3,
+                'placeholder': 'Write your feedback...'
+            }
+        ),
+    )
+
+    def clean_message(self):
+        message = (self.cleaned_data.get('message') or '').strip()
+        if not message:
+            raise forms.ValidationError('Feedback message cannot be empty.')
+        return message
+
+
 class ExerciseAdminForm(forms.ModelForm):
     OPERATOR_CHOICES = (
         ('gt', 'Greater than (>)'),

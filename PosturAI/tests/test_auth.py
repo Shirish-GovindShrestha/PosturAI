@@ -210,3 +210,33 @@ def test_int_6_exercise_submission_api_stores_submission_progress(client):
     task.refresh_from_db()
     assert task_exercise.reps_completed == 7
     assert task.status == "in_progress"
+
+
+@pytest.mark.django_db
+def test_admin_can_verify_therapist_account(client):
+    admin_user = User.objects.create_user(
+        email="verify.admin@example.com",
+        password="SecurePass123!",
+        name="Verify Admin",
+        user_type="admin",
+    )
+    therapist_user = User.objects.create_user(
+        email="verify.therapist@example.com",
+        password="SecurePass123!",
+        name="Verify Therapist",
+        user_type="therapist",
+    )
+    therapist_profile = Therapist.objects.create(
+        therapist_id=therapist_user,
+        verification_status="pending",
+    )
+
+    client.force_login(admin_user)
+    response = client.post(
+        reverse("admin_update_therapist_verification", args=[therapist_user.user_id]),
+        data={"verification_status": "verified"},
+    )
+
+    assert response.status_code == 302
+    therapist_profile.refresh_from_db()
+    assert therapist_profile.verification_status == "verified"

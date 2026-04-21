@@ -52,6 +52,56 @@
   </div>
 </div>
 
+<div class="card feedback-panel">
+  <div class="card-header">
+    <h2 class="card-title">
+      <span class="icon" style="background: var(--success-light)" aria-hidden="true">
+        <svg class="title-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+      </span>
+      Feedback
+    </h2>
+  </div>
+
+  <form method="post" action="{% url 'submit_therapist_feedback' patient.patient_id.user_id %}" class="feedback-composer">
+    {% csrf_token %}
+    <div class="form-group feedback-form-group">
+      <label for="therapist_feedback_message">Message to {{ patient.patient_id.name }}</label>
+      <textarea name="message" id="therapist_feedback_message" rows="4" placeholder="Write a clear, helpful update for your patient..." required></textarea>
+      <p class="form-help-text">Tip: include what went well, what to improve, and one next focus point.</p>
+    </div>
+    <button type="submit" class="btn btn-primary">Send Feedback</button>
+  </form>
+
+  <div class="section-divider">
+    <div class="section-heading-row">
+      <h3 class="section-title">Conversation</h3>
+    </div>
+    {% if feedback_thread %}
+    <div class="feedback-thread">
+      {% for feedback in feedback_thread %}
+      <article class="feedback-item {% if feedback.author_type == 'therapist' %}feedback-item-outbound{% else %}feedback-item-inbound{% endif %}">
+        <div class="feedback-bubble">
+          <div class="feedback-meta">
+            <span class="feedback-author">
+              {% if feedback.author_type == 'therapist' %}
+              You
+              {% else %}
+              {{ patient.patient_id.name }}
+              {% endif %}
+            </span>
+            <time class="feedback-time">{{ feedback.created_at|date:"M d, Y • H:i" }}</time>
+          </div>
+          <p class="feedback-message">{{ feedback.message }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="feedback-empty">No feedback messages yet. Send the first update to start the conversation.</p>
+    {% endif %}
+  </div>
+</div>
+
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">

@@ -330,6 +330,56 @@
       {% endif %}
     </div>
 
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <h2>Feedback</h2>
+      </div>
+
+      {% if therapist %}
+      <form method="post" action="{% url 'submit_patient_feedback' %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="patient_feedback_message">Message to {{ therapist.therapist_id.name }}</label>
+          <textarea id="patient_feedback_message" name="message" rows="3" placeholder="Share progress, pain points, or questions..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Send Feedback</button>
+      </form>
+
+      <div class="section-divider">
+        <div class="section-heading-row">
+          <h3 class="section-title">Conversation</h3>
+        </div>
+        {% if feedback_thread %}
+        <div class="activity-list">
+          {% for feedback in feedback_thread %}
+          <div class="activity-item activity-item-start">
+            <div class="activity-dot {% if feedback.author_type == 'therapist' %}completed{% else %}pending{% endif %}"></div>
+            <div class="activity-content activity-content-full">
+              <span class="activity-title">
+                {% if feedback.author_type == 'therapist' %}
+                {{ feedback.therapist.therapist_id.name }}
+                {% else %}
+                You
+                {% endif %}
+              </span>
+              <span class="activity-meta">{{ feedback.created_at|date:"M d, Y • H:i" }}</span>
+              <p class="report-description">{{ feedback.message }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="muted-meta m-0">No feedback messages yet.</p>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="empty-state empty-state-compact">
+        <h3>Therapist required</h3>
+        <p>You can send feedback once a therapist is assigned.</p>
+      </div>
+      {% endif %}
+    </div>
+
     <!-- Recent Activity -->
     <div class="dash-card">
       <div class="dash-card-header">
