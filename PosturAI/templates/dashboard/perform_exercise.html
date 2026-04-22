@@ -679,6 +679,26 @@
   let modelsLoading = false;
   let modelLoadPromise = null;
 
+  function getModelWarmCacheKey() {
+    return `posturai:model-warmed:${CONFIG.MODEL_VERSION}:${CONFIG.MODEL_PATH}`;
+  }
+
+  function hasWarmedModelInSession() {
+    try {
+      return sessionStorage.getItem(getModelWarmCacheKey()) === "1";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function markModelWarmedInSession() {
+    try {
+      sessionStorage.setItem(getModelWarmCacheKey(), "1");
+    } catch (error) {
+      // Ignore storage errors (private mode / blocked storage)
+    }
+  }
+
   // Rep counting state
   const assignedReps = parseInt("{{ assigned_reps|default:'10' }}", 10);
   const taskExerciseId = "{{ task_exercise_id|default:'null' }}" === "null" ? null : parseInt("{{ task_exercise_id|default:'null' }}", 10);
@@ -707,6 +727,10 @@
   let badFormCount = 0; // consecutive bad reps
   let repFrameSamples = 0; // how many frames contributed to current rep score
   let visibilityFailStreak = 0; // avoid rejecting reps due to a single brief visibility flicker
+  let totalRepAttempts = 0; // all completed motion cycles (good + rejected)
+  let rejectedRepCount = 0; // reps rejected for poor form
+  let acceptedRepFormScoreSum = 0; // cumulative form score for counted reps
+  let rejectedRepFormScoreSum = 0; // cumulative form score for rejected reps
 
   // Prediction smoothing
   let predictionHistory = [];
@@ -762,6 +786,34 @@
     repFrameSamples = 0;
   }
 
+  function clamp(value, minValue, maxValue) {
+    return Math.min(maxValue, Math.max(minValue, value));
+  }
+
+  function getAverageFormQualityScore() {
+    if (totalRepAttempts <= 0) return 0;
+    const weightedSum = acceptedRepFormScoreSum + (rejectedRepFormScoreSum * 0.5);
+    return clamp((weightedSum / totalRepAttempts) * 100, 0, 100);
+  }
+
+  function calculatePerformanceScore(avgConfPercent) {
+    const completionRatio = assignedReps > 0 ? repsCompleted / assignedReps : 0;
+    const completionScore = clamp(completionRatio * 100, 0, 100);
+    const formQualityScore = getAverageFormQualityScore();
+    const confidenceScore = clamp(avgConfPercent, 0, 100);
+
+    const rejectedRatio = totalRepAttempts > 0 ? rejectedRepCount / totalRepAttempts : 0;
+    const rejectionPenalty = Math.round(rejectedRatio * 15);
+
+    const weightedScore = (
+      (completionScore * 0.6) +
+      (formQualityScore * 0.3) +
+      (confidenceScore * 0.1)
+    );
+
+    return clamp(Math.round(weightedScore - rejectionPenalty), 0, 100);
+  }
+
   function getSmoothedPrediction(probabilities) {
     const maxIndex = probabilities.indexOf(Math.max(...probabilities));
     predictionHistory.push(maxIndex);
@@ -791,32 +843,54 @@
     setupEventListeners();
     startBtn.disabled = true;
 
+    const overlay = document.getElementById('pageLoadingOverlay');
     const bar = document.getElementById('loadingBarFill');
     const statusEl = document.getElementById('loadingStatus');
+    const shouldShowFullLoader = !hasWarmedModelInSession();
 
-    // Show loading progress
-    bar.style.width = '20%';
-    statusEl.textContent = 'Loading exercise analysis...';
+    if (!shouldShowFullLoader && overlay) {
+      // Model already warmed in this browser session; avoid blocking the page again.
+      overlay.remove();
+    }
+
+    if (shouldShowFullLoader && bar && statusEl) {
+      // Show loading progress only for the first model warm-up.
+      bar.style.width = '20%';
+      statusEl.textContent = 'Loading exercise analysis...';
+    }
 
     // Load models
+    let modelsReady = false;
     try {
       await loadModelsInBackground(() => {
-        bar.style.width = '80%';
-        statusEl.textContent = 'Preparing pose detection...';
+        if (shouldShowFullLoader && bar && statusEl) {
+          bar.style.width = '80%';
+          statusEl.textContent = 'Preparing pose detection...';
+        }
       });
-      bar.style.width = '100%';
-      statusEl.textContent = 'Ready';
+      modelsReady = true;
+      if (shouldShowFullLoader && bar && statusEl) {
+        bar.style.width = '100%';
+        statusEl.textContent = 'Ready';
+      }
     } catch(e) {
-      bar.style.width = '100%';
-      statusEl.textContent = 'Loaded (some models may retry)';
+      if (shouldShowFullLoader && bar && statusEl) {
+        bar.style.width = '100%';
+        statusEl.textContent = 'Loaded (some models may retry)';
+      }
+    }
+
+    if (modelsReady) {
+      markModelWarmedInSession();
     }
 
     // Dismiss loading overlay
-    setTimeout(() => {
-      const overlay = document.getElementById('pageLoadingOverlay');
-      overlay.classList.add('hidden');
-      setTimeout(() => overlay.remove(), 400);
-    }, 400);
+    if (shouldShowFullLoader && overlay) {
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        setTimeout(() => overlay.remove(), 400);
+      }, 400);
+    }
 
     startBtn.disabled = false;
     updateStatus("Ready to start", "ready");
@@ -1295,9 +1369,14 @@
     repCooldown = true;
     setTimeout(() => { repCooldown = false; }, getRepCooldownMs());
 
+    totalRepAttempts++;
+    const repFormScore = clamp(currentRepFormScore, 0, 1);
+
     // Check form quality for this rep
-    if (currentRepFormScore < getBadRepThreshold()) {
+    if (repFormScore < getBadRepThreshold()) {
       badFormCount++;
+      rejectedRepCount++;
+      rejectedRepFormScoreSum += repFormScore;
       // Don't count the rep — tell user to fix form
       speakFeedback('That rep didn\'t count. Focus on your form.');
       resetRepFormTracking();
@@ -1306,6 +1385,7 @@
 
     // Good enough form — count the rep
     badFormCount = 0;
+    acceptedRepFormScoreSum += repFormScore;
     resetRepFormTracking();
 
     repsRemaining--;
@@ -1587,6 +1667,11 @@
       lastClassifierMatchTime = 0;
       repCooldown = false;
       encouragementShown = { oneThird: false, half: false, twoThirds: false };
+      totalRepAttempts = 0;
+      rejectedRepCount = 0;
+      acceptedRepFormScoreSum = 0;
+      rejectedRepFormScoreSum = 0;
+      resetRepFormTracking();
       document.getElementById("repCount").textContent = assignedReps;
       document.getElementById("formScore").textContent = "--";
       document.getElementById("avgConfidence").textContent = "--";
@@ -1694,7 +1779,9 @@
     const mins = Math.floor(elapsed / 60);
     const secs = elapsed % 60;
 
-    const score = Math.min(100, Math.round(repsCompleted * 10 + avgConf * 50));
+    const avgConfPercent = Math.round(avgConf * 100);
+    const score = calculatePerformanceScore(avgConfPercent);
+    const formQualityScore = Math.round(getAverageFormQualityScore());
 
     const completionPct = assignedReps > 0 ? Math.round((repsCompleted / assignedReps) * 100) : 0;
     let summaryMessage = 'Great job!';
@@ -1713,9 +1800,9 @@
         <p>Session time: <strong>${mins}:${secs
           .toString()
           .padStart(2, "0")}</strong></p>
-        <p>Average form score: <strong>${Math.round(
-          avgConf * 100,
-        )}%</strong></p>
+        <p>Form quality score: <strong>${formQualityScore}%</strong></p>
+        <p>Model confidence: <strong>${avgConfPercent}%</strong></p>
+        <p>Rejected reps: <strong>${rejectedRepCount}</strong> of <strong>${totalRepAttempts}</strong> attempts</p>
     `;
 
     if (nextExerciseBtn) {

@@ -6,7 +6,7 @@
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0;">
     <h1>User Management</h1>
-    <p>Manage user roles and active status.</p>
+    <p>Manage user roles, active status, and therapist verification.</p>
   </div>
 </div>
 
@@ -51,17 +51,20 @@
             </td>
             <td>
               {% if row.user.user_type == 'therapist' %}
-              <form method="post" action="{% url 'admin_update_therapist_verification' row.user.user_id %}" style="display:flex; gap:0.5rem; align-items:center;">
+              {% with current_status=row.therapist_profile.verification_status|default:'pending' %}
+              <form method="post" action="{% url 'admin_update_therapist_verification' row.user.user_id %}" class="verification-form">
                 {% csrf_token %}
-                <select name="verification_status">
+                <span class="verification-chip verification-chip-{{ current_status }}">{{ current_status|title }}</span>
+                <select name="verification_status" class="verification-select verification-select-{{ current_status }}" aria-label="Verification status for {{ row.user.name }}">
                   {% for value, label in verification_choices %}
-                  <option value="{{ value }}" {% if row.therapist_profile and row.therapist_profile.verification_status == value %}selected{% endif %}>{{ label }}</option>
+                  <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
                   {% endfor %}
                 </select>
-                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                <button type="submit" class="btn btn-secondary btn-sm verification-save-btn">Apply</button>
               </form>
+              {% endwith %}
               {% else %}
-              <span class="muted-meta">N/A</span>
+              <span class="verification-chip verification-chip-na">Not applicable</span>
               {% endif %}
             </td>
         </tr>

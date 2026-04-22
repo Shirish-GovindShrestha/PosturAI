@@ -2,6 +2,113 @@
 
 {% block title %}{{ page_title }} - PosturAI{% endblock %}
 
+{% block extra_css %}
+<style>
+  .rule-toggle {
+    margin-bottom: 0.9rem;
+  }
+
+  .rule-toggle-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+
+  .rule-toggle-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--gray-300);
+    border-radius: 12px;
+    background: var(--white);
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  .rule-toggle-slider {
+    width: 48px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--gray-300);
+    position: relative;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease;
+  }
+
+  .rule-toggle-slider::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--white);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease;
+  }
+
+  .rule-toggle-copy {
+    display: grid;
+    gap: 0.1rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .rule-toggle-title {
+    font-weight: 700;
+    color: var(--gray-900);
+  }
+
+  .rule-toggle-subtitle {
+    font-size: 0.86rem;
+    color: var(--gray-600);
+  }
+
+  .rule-toggle-switch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-left: 0.75rem;
+  }
+
+  .rule-toggle-input:checked + .rule-toggle-label {
+    border-color: rgba(8, 145, 178, 0.55);
+    background: var(--primary-50);
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.12);
+  }
+
+  .rule-toggle-input:checked + .rule-toggle-label .rule-toggle-slider {
+    background: var(--primary);
+  }
+
+  .rule-toggle-input:checked + .rule-toggle-label .rule-toggle-slider::after {
+    transform: translateX(20px);
+  }
+
+  .rule-toggle-input:focus-visible + .rule-toggle-label {
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.15);
+  }
+
+  @media (max-width: 540px) {
+    .rule-toggle-label {
+      align-items: flex-start;
+    }
+
+    .rule-toggle-switch {
+      margin-top: 0.1rem;
+      margin-left: 0.5rem;
+    }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
   <div class="dashboard-header" style="margin-bottom: 0;">
@@ -75,14 +182,27 @@
 
     <div class="dash-card" style="margin: 1.2rem 0; border: 1px solid var(--gray-200);">
       <div class="dash-card-header"><h2 style="font-size:1.05rem;">Rep Counting Rules</h2></div>
-      <div class="form-group">
-        <label for="id_use_rule_based_counting" style="display:flex; align-items:center; gap:0.5rem;">
-          {{ form.use_rule_based_counting }}
-          <span>Use angle-based rep counting</span>
+      <div class="form-group rule-toggle">
+        <input
+          type="checkbox"
+          name="{{ form.use_rule_based_counting.html_name }}"
+          id="{{ form.use_rule_based_counting.id_for_label }}"
+          class="rule-toggle-input"
+          {% if form.use_rule_based_counting.value %}checked{% endif %}
+        >
+        <label for="{{ form.use_rule_based_counting.id_for_label }}" class="rule-toggle-label">
+          <span class="rule-toggle-copy">
+            <span class="rule-toggle-title">Use angle-based rep counting</span>
+            <span class="rule-toggle-subtitle">Recommended when reps are based on joint angle changes.</span>
+          </span>
+          <span class="rule-toggle-switch" aria-hidden="true">
+            <span class="rule-toggle-slider"></span>
+          </span>
         </label>
         <small style="display:block; margin-top:0.35rem; color: var(--gray-500);">
-          Leave off to use classifier-only fallback counting.
+          Turn this off to use classifier-only fallback counting.
         </small>
+        {% for error in form.use_rule_based_counting.errors %}<small style="color:#b91c1c;">{{ error }}</small>{% endfor %}
       </div>
       <div class="form-group">
         <label for="id_rep_metric">Rep metric</label>

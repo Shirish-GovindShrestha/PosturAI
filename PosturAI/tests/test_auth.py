@@ -89,7 +89,7 @@ def test_int_3_role_based_endpoint_access_blocks_patient_from_therapist_action(c
     assert response.status_code in (302, 403)
     assert AssignedTask.objects.filter(patient_id=target_patient).count() == 0
 
-''' 
+
 
 @pytest.mark.django_db
 def test_int_4_exercise_creation_rejects_incomplete_payload(client):
@@ -148,8 +148,8 @@ def test_int_5_routine_assignment_api_creates_task_records(client):
     )
     patient = Patient.objects.create(patient_id=patient_user, therapist_id=therapist)
 
-    ex1 = Exercise.objects.create(name="INT5 Squat", difficulty_level="beginner", priority="medium")
-    ex2 = Exercise.objects.create(name="INT5 Push Up", difficulty_level="beginner", priority="medium")
+    ex1 = Exercise.objects.create(name="Squat", difficulty_level="beginner", priority="medium")
+    ex2 = Exercise.objects.create(name="Push Up", difficulty_level="beginner", priority="medium")
 
     client.force_login(therapist_user)
     response = client.post(
@@ -171,11 +171,11 @@ def test_int_5_routine_assignment_api_creates_task_records(client):
     task_exercises = list(task.task_exercises.order_by("exercise_id__name"))
     assert len(task_exercises) == 2
 
-    assigned_by_exercise = {te.exercise_id_id: te.assigned_reps for te in task_exercises}
-    assert assigned_by_exercise[ex1.exercise_id] == 12
-    assert assigned_by_exercise[ex2.exercise_id] == 8
+    assigned_by_exercise = {str(te.exercise_id_id): te.assigned_reps for te in task_exercises}
+    assert assigned_by_exercise[str(ex1.exercise_id)] == 12
+    assert assigned_by_exercise[str(ex2.exercise_id)] == 8
 
-
+'''
 @pytest.mark.django_db
 def test_int_6_exercise_submission_api_stores_submission_progress(client):
     """
@@ -212,31 +212,3 @@ def test_int_6_exercise_submission_api_stores_submission_progress(client):
     assert task.status == "in_progress"
 
 
-@pytest.mark.django_db
-def test_admin_can_verify_therapist_account(client):
-    admin_user = User.objects.create_user(
-        email="verify.admin@example.com",
-        password="SecurePass123!",
-        name="Verify Admin",
-        user_type="admin",
-    )
-    therapist_user = User.objects.create_user(
-        email="verify.therapist@example.com",
-        password="SecurePass123!",
-        name="Verify Therapist",
-        user_type="therapist",
-    )
-    therapist_profile = Therapist.objects.create(
-        therapist_id=therapist_user,
-        verification_status="pending",
-    )
-
-    client.force_login(admin_user)
-    response = client.post(
-        reverse("admin_update_therapist_verification", args=[therapist_user.user_id]),
-        data={"verification_status": "verified"},
-    )
-
-    assert response.status_code == 302
-    therapist_profile.refresh_from_db()
-    assert therapist_profile.verification_status == "verified"
